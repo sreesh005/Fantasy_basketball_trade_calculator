@@ -69,8 +69,9 @@ export function TradeCalc({ league, standings, myTeamId, draft, setDraft }: {
 
   return (
     <div className="space-y-6">
-      <Card className="p-4 sm:p-6 md:p-8">
-        <div className="grid grid-cols-[minmax(0,1fr)] gap-8 lg:grid-cols-[repeat(2,minmax(0,1fr))]">
+      <Card className="p-3 sm:p-6 md:p-8">
+        {/* Always side by side (phones included) so one screenshot shows the whole trade. */}
+        <div className="grid grid-cols-[repeat(2,minmax(0,1fr))] gap-2.5 sm:gap-6 lg:gap-8">
           <Side
             title="Team 1"
             subtitle={
@@ -78,7 +79,7 @@ export function TradeCalc({ league, standings, myTeamId, draft, setDraft }: {
             }
             league={league}
             posRank={posRank}
-            search={<PlayerSearch league={league} candidates={left.team.playerIds} exclude={draft.give} placeholder="Search for a player" onPick={(p) => toggle('give', p.id, true)} />}
+            search={<PlayerSearch league={league} candidates={left.team.playerIds} exclude={draft.give} placeholder="Add a player" onPick={(p) => toggle('give', p.id, true)} />}
             players={leftPs}
             adj={adjL}
             total={totL}
@@ -99,12 +100,12 @@ export function TradeCalc({ league, standings, myTeamId, draft, setDraft }: {
           <Side
             title="Team 2"
             subtitle={
-              <div className="flex min-h-9 flex-wrap items-center gap-1.5 text-sm text-ink-400">
-                {partners.length === 0 ? 'Add players from any team: 3-team trades work too' : partners.map((t) => {
+              <div className="flex min-h-9 flex-wrap items-center gap-1.5 text-[12px] text-ink-400 sm:text-sm">
+                {partners.length === 0 ? <span>Any team<span className="hidden sm:inline">: 3-team trades work too</span></span> : partners.map((t) => {
                   const s = standings.find((x) => x.team.id === t)!
                   return (
-                    <span key={t} className="flex items-center gap-1.5 rounded-full bg-ink-800 py-0.5 pr-2.5 pl-0.5 text-ink-100">
-                      <TeamAvatar name={s.team.name} src={s.team.avatar} size={20} /> {s.team.name}
+                    <span key={t} className="flex min-w-0 max-w-full items-center gap-1.5 rounded-full bg-ink-800 py-0.5 pr-2.5 pl-0.5 text-ink-100">
+                      <TeamAvatar name={s.team.name} src={s.team.avatar} size={20} /> <span className="truncate">{s.team.name}</span>
                     </span>
                   )
                 })}
@@ -118,7 +119,8 @@ export function TradeCalc({ league, standings, myTeamId, draft, setDraft }: {
                 candidates={otherIds}
                 exclude={draft.get}
                 ownerName={(p) => teamName(p.owner)}
-                placeholder="Search any player in your league"
+                placeholder="Add from any team"
+                align="right"
                 onPick={(p) => toggle('get', p.id, true)}
               />
             }
@@ -144,11 +146,11 @@ export function TradeCalc({ league, standings, myTeamId, draft, setDraft }: {
 
 function TeamSelect({ value, teams, onChange }: { value: number; teams: Standing[]; onChange: (id: number) => void }) {
   return (
-    <div className="relative inline-flex items-center">
+    <div className="relative inline-flex max-w-full items-center">
       <select
         value={value}
         onChange={(e) => onChange(Number(e.target.value))}
-        className="max-w-full cursor-pointer appearance-none truncate bg-transparent pr-6 text-base font-medium text-ink-100 outline-none [field-sizing:content]"
+        className="max-w-full cursor-pointer appearance-none truncate bg-transparent pr-6 text-[14px] font-medium text-ink-100 outline-none [field-sizing:content] sm:text-base"
       >
         {teams.map((t) => <option key={t.team.id} value={t.team.id}>{t.team.name}</option>)}
       </select>
@@ -162,16 +164,54 @@ function Side({ title, subtitle, league, posRank, search, players, adj, total, o
   players: Player[]; adj: number; total: number; onRemove: (id: string) => void; extra: (p: Player) => ReactNode
 }) {
   const lock = league.mode === 'points' && league.lock
-  // Phones drop the Age column so names have room.
-  const cols = lock ? 'grid-cols-[1fr_2.5rem_3.75rem_1.5rem] sm:grid-cols-[1fr_3rem_3rem_4.5rem_1.75rem]' : 'grid-cols-[1fr_3.75rem_1.5rem] sm:grid-cols-[1fr_3rem_4.5rem_1.75rem]'
+  // Tablet rows skip Age (columns are narrower side by side); desktop shows everything.
+  const cols = lock ? 'grid-cols-[minmax(0,1fr)_2.5rem_3.75rem_1.5rem] lg:grid-cols-[minmax(0,1fr)_3rem_3rem_4.5rem_1.75rem]' : 'grid-cols-[minmax(0,1fr)_3.75rem_1.5rem] lg:grid-cols-[minmax(0,1fr)_3rem_4.5rem_1.75rem]'
   return (
-    <div className="flex flex-col">
-      <div className="text-xl font-semibold tracking-tight text-white sm:text-2xl">{title}</div>
-      <div className="mt-1 mb-3 min-h-9">{subtitle}</div>
+    <div className="flex min-w-0 flex-col">
+      <div className="text-lg font-semibold tracking-tight text-white sm:text-2xl">{title}</div>
+      <div className="mt-0.5 mb-2.5 min-h-8 min-w-0 sm:mt-1 sm:mb-3 sm:min-h-9">{subtitle}</div>
       {search}
+
+      {/* Phones: compact cards so both teams fit side by side. */}
+      <div className="mt-3 space-y-1.5 sm:hidden">
+        {players.length === 0 && <div className="grid h-20 place-items-center rounded-xl bg-ink-850 text-[12px] text-ink-600">No players</div>}
+        {players.map((p) => (
+          <div key={p.id} className="relative rounded-xl bg-ink-800 p-2 pr-6">
+            <div className="flex items-start gap-2">
+              <Headshot p={p} size={28} />
+              <div className="min-w-0 flex-1">
+                <div className="line-clamp-2 text-[12.5px] leading-tight font-semibold text-white">{p.name}</div>
+                <div className="mt-1 flex flex-wrap items-center gap-1">
+                  <span className="rounded-full bg-ink-700 px-1.5 py-px text-[9.5px] font-semibold text-ink-300">{posRank.get(p.id)}</span>
+                  <InjuryTag s={p.injury} />
+                </div>
+              </div>
+            </div>
+            <div className="mt-1.5 flex items-center justify-between gap-1">
+              <Trend v={p.valueChange} />
+              <span className="text-[14px] font-semibold tabular-nums text-white">{p.tradeValue.toLocaleString()}</span>
+            </div>
+            <div className="mt-1 flex min-w-0 [&_select]:w-full [&_select]:max-w-none">{extra(p)}</div>
+            <button onClick={() => onRemove(p.id)} aria-label={`Remove ${p.name}`} className="absolute top-1.5 right-1.5 grid h-5 w-5 place-items-center rounded-full bg-ink-700 text-[10px] text-ink-300">✕</button>
+          </div>
+        ))}
+        {adj > 0 && (
+          <div className="flex items-center justify-between rounded-xl bg-ink-850 px-2 py-1.5 text-[11.5px]" title="Two good players are worth less than their sum, so the side sending fewer players gets this bump.">
+            <span className="text-ink-300">Consolidation</span>
+            <span className="font-semibold tabular-nums text-ink-100">+{Math.round(adj).toLocaleString()}</span>
+          </div>
+        )}
+        <div className="flex items-baseline justify-between border-t border-white/10 px-1 pt-2.5">
+          <span className="text-[12px] font-medium text-ink-300">Total</span>
+          <span className="text-lg font-bold tabular-nums text-white">{Math.round(total).toLocaleString()}</span>
+        </div>
+      </div>
+
+      {/* Tablet and up: full table rows. */}
+      <div className="hidden sm:block">
       <div className={cx('mt-5 grid items-center gap-2 px-3 pb-2', cols)}>
         <Label>Sends</Label>
-        <Label className="hidden text-right sm:block">Age</Label>
+        <Label className="hidden text-right lg:block">Age</Label>
         {lock && <Label className="text-right">Ceil</Label>}
         <Label className="text-right">Value</Label>
         <span />
@@ -182,7 +222,7 @@ function Side({ title, subtitle, league, posRank, search, players, adj, total, o
         )}
         {players.map((p) => (
           <div key={p.id} className={cx('grid items-center gap-2 rounded-xl bg-ink-800 px-3 py-2.5', cols)}>
-            <div className="flex min-w-0 items-center gap-2 sm:gap-2.5">
+            <div className="flex min-w-0 items-center gap-2.5">
               <Headshot p={p} size={30} />
               <div className="min-w-0">
                 <div className="truncate font-semibold text-white">{p.name}</div>
@@ -194,7 +234,7 @@ function Side({ title, subtitle, league, posRank, search, players, adj, total, o
                 </div>
               </div>
             </div>
-            <span className="hidden text-right text-sm tabular-nums text-ink-300 sm:block">{p.age ?? '—'}</span>
+            <span className="hidden text-right text-sm tabular-nums text-ink-300 lg:block">{p.age ?? '—'}</span>
             {lock && <span className="text-right text-sm tabular-nums text-ink-300">{p.ceiling.toFixed(0)}</span>}
             <span className="text-right text-sm font-semibold tabular-nums text-white">{p.tradeValue.toLocaleString()}</span>
             <button onClick={() => onRemove(p.id)} title="Remove" className="grid h-6 w-6 place-items-center rounded-full bg-ink-700 text-xs text-ink-300 transition-colors hover:bg-bad hover:text-white">✕</button>
@@ -205,8 +245,8 @@ function Side({ title, subtitle, league, posRank, search, players, adj, total, o
             title="Two good players are worth less than their sum: the team getting more players has to drop someone, and stars win weeks. The side sending fewer players gets this bump."
             className={cx('grid items-center gap-2 rounded-xl bg-ink-850 px-3 py-2 text-sm', cols)}
           >
-            <span className="text-ink-300">Consolidation <span className="hidden sm:inline">adjustment </span><span className="text-ink-600">ⓘ</span></span>
-            <span className="hidden sm:block" />
+            <span className="text-ink-300">Consolidation <span className="hidden lg:inline">adjustment </span><span className="text-ink-600">ⓘ</span></span>
+            <span className="hidden lg:block" />
             {lock && <span />}
             <span className="text-right font-semibold tabular-nums text-ink-100">+{Math.round(adj).toLocaleString()}</span>
             <span />
@@ -215,10 +255,11 @@ function Side({ title, subtitle, league, posRank, search, players, adj, total, o
       </div>
       <div className={cx('mt-4 grid items-center gap-2 border-t border-white/10 px-3 pt-4', cols)}>
         <span className="font-medium text-white">Total value</span>
-        <span className="hidden sm:block" />
+        <span className="hidden lg:block" />
         {lock && <span />}
         <span className="text-right text-lg font-semibold tabular-nums text-white">{Math.round(total).toLocaleString()}</span>
         <span />
+      </div>
       </div>
     </div>
   )
@@ -323,8 +364,8 @@ function Chip({ label, v, digits = 1, suffix = '', invert }: { label: string; v:
 
 const norm = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[.'’-]/g, '').toLowerCase()
 
-export function PlayerSearch({ league, candidates, exclude, onPick, placeholder, ownerName }: {
-  league: League; candidates: string[]; exclude: string[]; onPick: (p: Player) => void; placeholder: string; ownerName?: (p: Player) => string
+export function PlayerSearch({ league, candidates, exclude, onPick, placeholder, ownerName, align = 'left' }: {
+  league: League; candidates: string[]; exclude: string[]; onPick: (p: Player) => void; placeholder: string; ownerName?: (p: Player) => string; align?: 'left' | 'right'
 }) {
   const [q, setQ] = useState('')
   const [hi, setHi] = useState(0)
@@ -371,7 +412,7 @@ export function PlayerSearch({ league, candidates, exclude, onPick, placeholder,
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" className="text-ink-400"><circle cx="11" cy="11" r="7" stroke="currentColor" strokeWidth="2" /><path d="M20 20l-4-4" stroke="currentColor" strokeWidth="2" strokeLinecap="round" /></svg>
       </div>
       {focus && matches.length > 0 && (
-        <div className="material absolute inset-x-0 top-full z-30 mt-1.5 overflow-hidden rounded-xl p-1 shadow-[0_10px_40px_rgba(0,0,0,0.6)] ring-1 ring-white/10">
+        <div className={cx('material absolute top-full z-30 mt-1.5 w-[min(20rem,calc(100vw-1.5rem))] overflow-hidden rounded-xl p-1 shadow-[0_10px_40px_rgba(0,0,0,0.6)] ring-1 ring-white/10 sm:inset-x-0 sm:w-auto', align === 'right' ? 'right-0' : 'left-0')}>
           {matches.map((p, i) => (
             <button
               key={p.id}
