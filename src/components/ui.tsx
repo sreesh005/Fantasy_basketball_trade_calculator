@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react'
+import { useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { headshotUrl } from '../lib/sleeper'
 import type { Player } from '../lib/model'
 
@@ -106,4 +106,19 @@ export function Logo({ size = 28 }: { size?: number }) {
       <path d="M6.5 16h19M16 6.5v19M10 9.2c2.6 2.8 2.6 10.8 0 13.6M22 9.2c-2.6 2.8-2.6 10.8 0 13.6" stroke="#fff" strokeWidth="1.4" strokeLinecap="round" />
     </svg>
   )
+}
+
+/** Live pixel width of an element, so charts can draw at 1:1 instead of scaling text down on phones. */
+export function useWidth<T extends HTMLElement>(fallback = 640) {
+  const ref = useRef<T>(null)
+  const [w, setW] = useState(fallback)
+  useLayoutEffect(() => {
+    const el = ref.current
+    if (!el) return
+    const ro = new ResizeObserver(([e]) => setW(Math.round(e.contentRect.width)))
+    ro.observe(el)
+    setW(Math.round(el.getBoundingClientRect().width))
+    return () => ro.disconnect()
+  }, [])
+  return [ref, w] as const
 }

@@ -20,19 +20,41 @@ export function Players({ league, standings, myTeamId }: { league: League; stand
 
   return (
     <Card className="overflow-hidden">
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-white/[0.08] px-6 py-5">
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-white/[0.08] px-4 py-5 sm:px-6">
         <div>
           <Label>Players</Label>
           <h2 className="mt-1 text-xl font-semibold tracking-tight text-white">Player values</h2>
           <p className="text-sm text-ink-400">Rest-of-season value above the best waiver options in your league.</p>
         </div>
-        <div className="flex flex-wrap items-center gap-3">
-          <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search players or team…" className="w-60 rounded-[10px] bg-ink-800 px-3 py-2 text-[14px] text-white outline-none placeholder:text-ink-400 focus:ring-2 focus:ring-brand/70" />
+        <div className="flex w-full flex-wrap items-center gap-3 sm:w-auto">
+          <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search players or team…" className="w-full rounded-[10px] sm:w-60 bg-ink-800 px-3 py-2 text-[14px] text-white outline-none placeholder:text-ink-400 focus:ring-2 focus:ring-brand/70" />
           <Segmented value={who} onChange={setWho} options={[{ value: 'all', label: 'All' }, { value: 'mine', label: 'My team' }, { value: 'fa', label: 'Free agents' }]} />
         </div>
       </div>
-      <div className="overflow-x-auto">
-        <table className="w-full text-sm">
+      {/* Phones: compact list with the value up front. */}
+      <div className="divide-y divide-white/[0.06] sm:hidden">
+        {rows.map((p, i) => (
+          <div key={p.id} className={cx('flex items-center gap-3 px-4 py-2.5', p.owner === myTeamId && 'bg-brand/[0.08]')}>
+            <span className="w-6 shrink-0 text-right text-[12px] tabular-nums text-ink-400">{i + 1}</span>
+            <Headshot p={p} size={34} />
+            <div className="min-w-0 flex-1">
+              <div className="flex items-center gap-1.5">
+                <span className="truncate text-[14px] font-semibold text-white">{p.name}</span>
+                <InjuryTag s={p.injury} />
+              </div>
+              <div className="truncate text-[11px] text-ink-400">
+                {p.pos.join('/')} · {p.owner != null ? teamName.get(p.owner) : <span className="text-good">Free agent</span>} · {fmt(pts ? p.fpg : p.metric, pts ? 1 : 2)} {pts ? 'fp/g' : 'z'}
+              </div>
+            </div>
+            <div className="w-16 shrink-0">
+              <div className="text-right text-[14px] font-semibold tabular-nums text-white">{p.tradeValue.toLocaleString()}</div>
+              <ValueBar value={p.tradeValue} className="mt-1" />
+            </div>
+          </div>
+        ))}
+      </div>
+      <div className="hidden overflow-x-auto sm:block">
+        <table className="w-full min-w-[900px] text-sm">
           <thead className="text-left text-[10px] text-ink-400">
             <tr className="border-b border-white/[0.08]">
               <th className="px-5 py-2.5 font-medium">#</th>

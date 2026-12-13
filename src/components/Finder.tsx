@@ -39,7 +39,7 @@ export function Finder({ league, standings, myTeamId, onOpen }: {
 
   return (
     <div className="space-y-5">
-      <Card className="flex flex-wrap items-end justify-between gap-4 p-6">
+      <Card className="flex flex-wrap items-end justify-between gap-4 p-4 sm:p-6">
         <div>
           <h2 className="text-2xl font-bold tracking-tight text-white">Trade finder</h2>
           <p className="mt-1 max-w-xl text-sm text-ink-400">
@@ -93,13 +93,13 @@ export function Finder({ league, standings, myTeamId, onOpen }: {
           {player ? 'No package on your roster is worth enough for their manager to accept. Try "Bold".' : 'No trades found that help you at fair value. Try "Bold" or a specific team.'}
         </Card>
       ) : (
-        <div className="grid gap-4 xl:grid-cols-2">
+        <div className="grid grid-cols-[minmax(0,1fr)] gap-4 xl:grid-cols-[repeat(2,minmax(0,1fr))]">
           {shown.map((t, i) => {
             const opp = teamOf(t.theirId)
             const winwin = t.theirDelta > 0
             const valEdge = (t.getValue - t.giveValue) / Math.max(t.getValue, t.giveValue)
             return (
-              <Card key={i} className="group p-5">
+              <Card key={i} className="group p-4 sm:p-5">
                 <div className="mb-4 flex items-center justify-between">
                   <div className="flex items-center gap-2 text-sm text-ink-300">
                     <TeamAvatar name={opp.name} src={opp.avatar} size={24} /> <span className="text-[11px] text-ink-400">with</span> <span className="font-medium text-white">{opp.name}</span>
@@ -111,21 +111,21 @@ export function Finder({ league, standings, myTeamId, onOpen }: {
                     {winwin && <span className="rounded-full bg-good/15 px-2.5 py-0.5 text-[11px] font-semibold text-good">WIN-WIN</span>}
                   </div>
                 </div>
-                <div className="grid grid-cols-[1fr_auto_1fr] items-start gap-3">
+                <div className="grid grid-cols-1 items-start gap-3 sm:grid-cols-[1fr_auto_1fr]">
                   <Side label="You send" ids={t.give} league={league} total={t.giveValue} lock={lock} />
-                  <div className="grid h-full place-items-center pt-5">
+                  <div className="grid h-full place-items-center sm:pt-5">
                     <div className="grid h-8 w-8 place-items-center rounded-full bg-ink-800 text-ink-300">⇄</div>
                   </div>
                   <Side label="You get" ids={t.get} league={league} total={t.getValue} lock={lock} />
                 </div>
-                <div className="mt-4 flex items-center justify-between gap-3 border-t border-white/[0.08] pt-4">
-                  <div className="flex gap-6">
+                <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-white/[0.08] pt-4">
+                  <div className="flex flex-wrap gap-x-5 gap-y-2 sm:gap-6">
                     <div><Label>Your win rate</Label><Delta v={t.myDelta * 100} suffix=" pts" className="text-lg" /></div>
                     <div><Label>Theirs</Label><Delta v={t.theirDelta * 100} suffix=" pts" className="text-lg" /></div>
                     <div><Label>Value edge</Label><Delta v={valEdge * 100} digits={0} suffix="%" className="text-lg" /></div>
                     {lock && <div title="Change in your starting lineup's summed ceiling (top-10% games)"><Label>Ceiling</Label><Delta v={t.ceilDelta} className="text-lg" /></div>}
                   </div>
-                  <button onClick={() => onOpen(t)} className="rounded-full bg-white px-4 py-1.5 text-[13px] font-semibold text-black shadow-[0_4px_14px_rgba(0,0,0,0.25)] transition-colors hover:bg-white/90">
+                  <button onClick={() => onOpen(t)} className="w-full sm:w-auto rounded-full bg-white px-4 py-1.5 text-[13px] font-semibold text-black shadow-[0_4px_14px_rgba(0,0,0,0.25)] transition-colors hover:bg-white/90">
                     Analyze →
                   </button>
                 </div>

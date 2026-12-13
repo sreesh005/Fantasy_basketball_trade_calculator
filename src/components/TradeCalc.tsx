@@ -69,8 +69,8 @@ export function TradeCalc({ league, standings, myTeamId, draft, setDraft }: {
 
   return (
     <div className="space-y-6">
-      <Card className="p-6 md:p-8">
-        <div className="grid gap-8 lg:grid-cols-2">
+      <Card className="p-4 sm:p-6 md:p-8">
+        <div className="grid grid-cols-[minmax(0,1fr)] gap-8 lg:grid-cols-[repeat(2,minmax(0,1fr))]">
           <Side
             title="Team 1"
             subtitle={
@@ -162,15 +162,16 @@ function Side({ title, subtitle, league, posRank, search, players, adj, total, o
   players: Player[]; adj: number; total: number; onRemove: (id: string) => void; extra: (p: Player) => ReactNode
 }) {
   const lock = league.mode === 'points' && league.lock
-  const cols = lock ? 'grid-cols-[1fr_3rem_3rem_4.5rem_1.75rem]' : 'grid-cols-[1fr_3rem_4.5rem_1.75rem]'
+  // Phones drop the Age column so names have room.
+  const cols = lock ? 'grid-cols-[1fr_2.5rem_3.75rem_1.5rem] sm:grid-cols-[1fr_3rem_3rem_4.5rem_1.75rem]' : 'grid-cols-[1fr_3.75rem_1.5rem] sm:grid-cols-[1fr_3rem_4.5rem_1.75rem]'
   return (
     <div className="flex flex-col">
-      <div className="text-2xl font-semibold tracking-tight text-white">{title}</div>
+      <div className="text-xl font-semibold tracking-tight text-white sm:text-2xl">{title}</div>
       <div className="mt-1 mb-3 min-h-9">{subtitle}</div>
       {search}
       <div className={cx('mt-5 grid items-center gap-2 px-3 pb-2', cols)}>
         <Label>Sends</Label>
-        <Label className="text-right">Age</Label>
+        <Label className="hidden text-right sm:block">Age</Label>
         {lock && <Label className="text-right">Ceil</Label>}
         <Label className="text-right">Value</Label>
         <span />
@@ -181,18 +182,18 @@ function Side({ title, subtitle, league, posRank, search, players, adj, total, o
         )}
         {players.map((p) => (
           <div key={p.id} className={cx('grid items-center gap-2 rounded-xl bg-ink-800 px-3 py-2.5', cols)}>
-            <div className="flex min-w-0 items-center gap-2.5">
+            <div className="flex min-w-0 items-center gap-2 sm:gap-2.5">
               <Headshot p={p} size={30} />
               <div className="min-w-0">
-                <div className="flex min-w-0 items-center gap-2">
-                  <span className="truncate font-semibold text-white">{p.name}</span>
+                <div className="truncate font-semibold text-white">{p.name}</div>
+                <div className="mt-0.5 flex min-w-0 items-center gap-1.5">
                   <span className="shrink-0 rounded-full bg-ink-700 px-1.5 py-px text-[10px] font-semibold text-ink-300">{posRank.get(p.id)}</span>
                   <InjuryTag s={p.injury} />
+                  {extra(p)}
                 </div>
-                <div className="flex min-w-0">{extra(p)}</div>
               </div>
             </div>
-            <span className="text-right text-sm tabular-nums text-ink-300">{p.age ?? '—'}</span>
+            <span className="hidden text-right text-sm tabular-nums text-ink-300 sm:block">{p.age ?? '—'}</span>
             {lock && <span className="text-right text-sm tabular-nums text-ink-300">{p.ceiling.toFixed(0)}</span>}
             <span className="text-right text-sm font-semibold tabular-nums text-white">{p.tradeValue.toLocaleString()}</span>
             <button onClick={() => onRemove(p.id)} title="Remove" className="grid h-6 w-6 place-items-center rounded-full bg-ink-700 text-xs text-ink-300 transition-colors hover:bg-bad hover:text-white">✕</button>
@@ -203,8 +204,8 @@ function Side({ title, subtitle, league, posRank, search, players, adj, total, o
             title="Two good players are worth less than their sum: the team getting more players has to drop someone, and stars win weeks. The side sending fewer players gets this bump."
             className={cx('grid items-center gap-2 rounded-xl bg-ink-850 px-3 py-2 text-sm', cols)}
           >
-            <span className="text-ink-300">Consolidation adjustment <span className="text-ink-600">ⓘ</span></span>
-            <span />
+            <span className="text-ink-300">Consolidation <span className="hidden sm:inline">adjustment </span><span className="text-ink-600">ⓘ</span></span>
+            <span className="hidden sm:block" />
             {lock && <span />}
             <span className="text-right font-semibold tabular-nums text-ink-100">+{Math.round(adj).toLocaleString()}</span>
             <span />
@@ -213,7 +214,7 @@ function Side({ title, subtitle, league, posRank, search, players, adj, total, o
       </div>
       <div className={cx('mt-4 grid items-center gap-2 border-t border-white/10 px-3 pt-4', cols)}>
         <span className="font-medium text-white">Total value</span>
-        <span />
+        <span className="hidden sm:block" />
         {lock && <span />}
         <span className="text-right text-lg font-semibold tabular-nums text-white">{Math.round(total).toLocaleString()}</span>
         <span />

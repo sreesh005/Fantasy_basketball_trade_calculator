@@ -30,7 +30,7 @@ export function Rankings({ league, standings: full, myTeamId, version }: { leagu
   return (
     <div className="space-y-6">
       {me && (
-        <div className="grid gap-4 sm:grid-cols-3">
+        <div className="grid grid-cols-3 gap-2.5 sm:gap-4">
           <Stat label="Power rank" value={<><span className="text-ink-400">#</span>{me.rank}</>} sub={`of ${n} teams`} hot />
           <Stat label="Projected win rate" value={pct(me.win, 1)} sub="vs. an average opponent · rest of season" />
           {league.mode === 'points' ? (
@@ -38,7 +38,7 @@ export function Rankings({ league, standings: full, myTeamId, version }: { leagu
           ) : (
             <Stat
               label="Category profile"
-              value={<span className="text-2xl">{strengths.slice(0, 2).map((c) => CAT_LABEL[c]).join(' · ')}</span>}
+              value={<span className="text-base sm:text-2xl">{strengths.slice(0, 2).map((c) => CAT_LABEL[c]).join(' · ')}</span>}
               sub={`Weakest: ${strengths.slice(-2).map((c) => CAT_LABEL[c]).join(' · ')}`}
             />
           )}
@@ -48,7 +48,7 @@ export function Rankings({ league, standings: full, myTeamId, version }: { leagu
       <PositionChart league={league} standings={standings} myTeamId={myTeamId} />
 
       <Card className="overflow-hidden">
-        <div className="flex flex-wrap items-end justify-between gap-4 px-6 pt-5 pb-4">
+        <div className="flex flex-wrap items-end justify-between gap-4 px-4 pt-5 pb-4 sm:px-6">
           <div>
             <Label>Standings</Label>
             <h2 className="mt-1 text-xl font-semibold tracking-tight text-white">Power rankings</h2>
@@ -79,9 +79,9 @@ export function Rankings({ league, standings: full, myTeamId, version }: { leagu
               <div key={s.team.id}>
                 <button
                   onClick={() => setOpen(open === s.team.id ? null : s.team.id)}
-                  className={cx('group relative flex w-full items-center gap-4 px-6 py-3.5 text-left transition hover:bg-white/[0.03]', mine && 'bg-brand/[0.10]')}
+                  className={cx('group relative flex w-full items-center gap-3 px-4 py-3 text-left transition hover:bg-white/[0.03] sm:gap-4 sm:px-6 sm:py-3.5', mine && 'bg-brand/[0.10]')}
                 >
-                  <div className={cx('w-10 text-lg font-semibold tabular-nums', s.rank <= 3 ? 'text-white' : 'text-ink-400')}>
+                  <div className={cx('w-6 shrink-0 text-base font-semibold tabular-nums sm:w-10 sm:text-lg', s.rank <= 3 ? 'text-white' : 'text-ink-400')}>
                     {String(s.rank).padStart(2, '0')}
                   </div>
                   <TeamAvatar name={s.team.name} src={s.team.avatar} />
@@ -103,7 +103,7 @@ export function Rankings({ league, standings: full, myTeamId, version }: { leagu
                       ))}
                     </div>
                   )}
-                  <div className="w-48">
+                  <div className="w-24 shrink-0 sm:w-48">
                     <div className={cx('mb-1.5 text-right text-sm font-semibold tabular-nums', mine ? 'text-brand' : 'text-white')}>{pct(s.win, 1)}</div>
                     <div className="h-1.5 overflow-hidden rounded-full bg-white/[0.06]">
                       <div className={cx('h-full rounded-full', mine ? 'bar-fill' : 'bar-dim')} style={{ width: `${(s.win / maxWin) * 100}%` }} />
@@ -122,10 +122,10 @@ export function Rankings({ league, standings: full, myTeamId, version }: { leagu
 
 function Stat({ label, value, sub, hot }: { label: string; value: ReactNode; sub: string; hot?: boolean }) {
   return (
-    <Card className={cx('p-5', !hot && '')} hot={hot}>
-      <Label>{label}</Label>
-      <div className={cx('mt-2 text-5xl font-bold tracking-tight', hot ? 'accent-text' : 'text-white')}>{value}</div>
-      <div className="mt-1 text-xs text-ink-400">{sub}</div>
+    <Card className="p-3.5 sm:p-5" hot={hot}>
+      <Label className="text-[11px] leading-tight sm:text-[13px]">{label}</Label>
+      <div className={cx('mt-1.5 text-[26px] leading-none font-bold tracking-tight sm:mt-2 sm:text-5xl', hot ? 'accent-text' : 'text-white')}>{value}</div>
+      <div className="mt-1.5 hidden text-xs text-ink-400 sm:block">{sub}</div>
     </Card>
   )
 }
@@ -133,8 +133,8 @@ function Stat({ label, value, sub, hot }: { label: string; value: ReactNode; sub
 function Lineup({ league, s, showBench }: { league: League; s: Standing; showBench: boolean }) {
   const pts = league.mode === 'points'
   return (
-    <div className="border-t border-white/[0.08] bg-transparent px-6 py-4">
-      <div className="grid gap-x-8 gap-y-0.5 md:grid-cols-2">
+    <div className="border-t border-white/[0.08] bg-transparent px-4 py-4 sm:px-6">
+      <div className="grid grid-cols-[minmax(0,1fr)] gap-x-8 gap-y-0.5 md:grid-cols-[repeat(2,minmax(0,1fr))]">
         {s.proj.lineup.map(({ slot, player }, i) => (
           <div key={i} className="flex items-center gap-3 py-1.5">
             <div className="w-11 rounded-md bg-white/[0.04] py-0.5 text-center text-[10px] font-semibold text-ink-300">{slot}</div>
@@ -142,7 +142,7 @@ function Lineup({ league, s, showBench }: { league: League; s: Standing; showBen
             <div className="min-w-0 flex-1 truncate text-sm text-ink-100">{player.name} <span className="text-[11px] text-ink-400">{player.nbaTeam}</span></div>
             <InjuryTag s={player.injury} />
             {pts && league.lock && <div className="hidden w-16 text-right text-[11px] tabular-nums text-ink-400 lg:block" title="Average per game">{fmt(player.fpg, 1)} avg</div>}
-            <div className="w-24 text-right text-sm tabular-nums text-ink-300" title={pts && league.lock ? 'Expected locked score this week' : undefined}>{pts ? fmt(league.lock ? player.lockWeek : player.fpg, 1) : fmt(player.metric, 2)}<span className="text-ink-600">{pts ? (league.lock ? ' lock' : ' fp') : ' z'}</span></div>
+            <div className="w-20 shrink-0 text-right text-sm tabular-nums text-ink-300 sm:w-24" title={pts && league.lock ? 'Expected locked score this week' : undefined}>{pts ? fmt(league.lock ? player.lockWeek : player.fpg, 1) : fmt(player.metric, 2)}<span className="text-ink-600">{pts ? (league.lock ? ' lock' : ' fp') : ' z'}</span></div>
           </div>
         ))}
       </div>

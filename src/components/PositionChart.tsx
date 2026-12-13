@@ -1,6 +1,6 @@
 import { useMemo, useState, type ReactNode } from 'react'
 import { GROUP_LABEL, positionStrength, type Group, type League, type Player, type Standing } from '../lib/model'
-import { Card, Label, Segmented, cx, fmt } from './ui'
+import { Card, Label, Segmented, cx, fmt, useWidth } from './ui'
 
 // Categorical slots 1-3 of the reference palette (dark steps), validated on this app's surface.
 const COLOR: Record<Group, string> = { guards: '#338ced', forwards: '#e76624', centers: '#00a888' }
@@ -43,12 +43,14 @@ function StackedRankings({ rows, myTeamId, unit, digits }: { rows: TeamRow[]; my
   const step = niceStep(max / 4)
   const axisMax = Math.ceil(max / step) * step
 
-  const W = 640, LBL = 150, RIGHT = 56, ROW = 34, TOP = 8, BAR = 20
+  const [box, boxW] = useWidth<HTMLDivElement>()
+  const narrow = boxW < 480
+  const W = Math.max(260, boxW), LBL = narrow ? 92 : 150, RIGHT = narrow ? 40 : 56, ROW = narrow ? 32 : 34, TOP = 8, BAR = narrow ? 18 : 20
   const H = TOP + sorted.length * ROW + 26
   const x = (v: number) => LBL + (v / axisMax) * (W - LBL - RIGHT)
 
   return (
-    <Card className="p-6">
+    <Card className="p-4 sm:p-6">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <Label>Power rankings</Label>
@@ -71,8 +73,8 @@ function StackedRankings({ rows, myTeamId, unit, digits }: { rows: TeamRow[]; my
         ))}
       </div>
 
-      <div className="relative mt-3 rounded-2xl bg-[#15181d] p-3 shadow-[inset_0_0_0_1px_rgba(255,255,255,0.06)]" onMouseLeave={() => setTip(null)}>
-        <svg viewBox={`0 0 ${W} ${H}`} className="w-full" role="img" aria-label="Weekly lineup strength by team, split into guards, forwards and centers">
+      <div ref={box} className="relative mt-3 rounded-2xl bg-[#15181d] p-2 shadow-[inset_0_0_0_1px_rgba(255,255,255,0.06)] sm:p-3" onMouseLeave={() => setTip(null)}>
+        <svg width={W} height={H} viewBox={`0 0 ${W} ${H}`} className="block" role="img" aria-label="Weekly lineup strength by team, split into guards, forwards and centers">
           {Array.from({ length: Math.round(axisMax / step) + 1 }, (_, i) => i * step).map((t) => (
             <g key={t}>
               <line x1={x(t)} x2={x(t)} y1={TOP} y2={H - 22} stroke="rgb(255 255 255 / .06)" />
@@ -87,7 +89,7 @@ function StackedRankings({ rows, myTeamId, unit, digits }: { rows: TeamRow[]; my
               <g key={r.s.team.id}>
                 {me && <rect x={0} y={TOP + i * ROW + 1} width={W} height={ROW - 2} rx={6} fill="rgb(255 255 255 / .05)" />}
                 <text x={LBL - 12} y={y + BAR / 2 + 4} textAnchor="end" className={cx('text-[12.5px]', me ? 'fill-white font-semibold' : 'fill-ink-300')}>
-                  {truncate(r.s.team.name, 18)}
+                  {truncate(r.s.team.name, narrow ? 11 : 18)}
                 </text>
                 {order.map((g, gi) => {
                   const v = Math.max(0, r.g[g].value)
@@ -129,13 +131,13 @@ function StackedRankings({ rows, myTeamId, unit, digits }: { rows: TeamRow[]; my
                 <text x={x(acc) + 8} y={y + BAR / 2 + 4} className="fill-ink-100 text-[11.5px] font-semibold">
                   {fmt(sort === 'total' ? r.total : r.g[sort].value, digits)}
                 </text>
-                {me && <text x={6} y={y + BAR / 2 + 4} className="fill-brand text-[9.5px] font-bold">YOU</text>}
+                {me && !narrow && <text x={6} y={y + BAR / 2 + 4} className="fill-brand text-[9.5px] font-bold">YOU</text>}
               </g>
             )
           })}
         </svg>
         {tip && (
-          <div className="pointer-events-none absolute z-20 w-64 rounded-xl border border-white/15 bg-ink-900/95 p-3 shadow-2xl backdrop-blur-xl" style={{ left: Math.min(tip.x + 14, 9999), top: tip.y + 14 }}>
+          <div className="pointer-events-none absolute z-20 w-64 rounded-xl border border-white/15 bg-ink-900/95 p-3 shadow-2xl backdrop-blur-xl" style={{ left: Math.max(0, Math.min(tip.x + 14, W - 256)), top: tip.y + 14 }}>
             {tip.body}
           </div>
         )}

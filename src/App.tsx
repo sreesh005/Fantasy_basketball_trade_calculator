@@ -10,12 +10,12 @@ import { loadDemoLeague, loadSleeperLeague, setLogProgress, setMode } from './li
 import { projectLeague, type League, type Mode } from './lib/model'
 
 type Tab = 'rankings' | 'playoffs' | 'trade' | 'finder' | 'players'
-const TABS: { id: Tab; label: string }[] = [
-  { id: 'rankings', label: 'Power Rankings' },
-  { id: 'playoffs', label: 'Playoff Odds' },
-  { id: 'trade', label: 'Trade Calculator' },
-  { id: 'finder', label: 'Trade Finder' },
-  { id: 'players', label: 'Player Values' },
+const TABS: { id: Tab; label: string; short: string }[] = [
+  { id: 'rankings', label: 'Power Rankings', short: 'Rankings' },
+  { id: 'playoffs', label: 'Playoff Odds', short: 'Playoffs' },
+  { id: 'trade', label: 'Trade Calculator', short: 'Trade' },
+  { id: 'finder', label: 'Trade Finder', short: 'Finder' },
+  { id: 'players', label: 'Player Values', short: 'Players' },
 ]
 
 export default function App() {
@@ -61,38 +61,37 @@ export default function App() {
   return (
     <div className="min-h-full">
       <header className="material sticky top-0 z-20 border-b border-white/[0.08]">
-        <div className="mx-auto flex max-w-7xl flex-wrap items-center gap-4 px-6 py-3.5">
-          <button onClick={() => setLeague(null)} className="flex items-center gap-2.5">
+        <div className="mx-auto flex max-w-7xl flex-wrap items-center gap-x-4 gap-y-2.5 px-4 py-3 sm:px-6 sm:py-3.5">
+          <button onClick={() => setLeague(null)} className="flex shrink-0 items-center gap-2.5" aria-label="Back to start">
             <Logo size={26} />
-            <span className="text-[17px] font-semibold tracking-tight text-white">HoopsLab</span>
+            <span className="hidden text-[17px] font-semibold tracking-tight text-white sm:inline">HoopsLab</span>
           </button>
-          <div className="h-5 w-px bg-white/15" />
-          <div className="min-w-0">
-            <div className="flex items-center gap-2 truncate text-sm font-medium text-white">
-              {league.name}
-            </div>
-            <div className="text-[10.5px] text-ink-400">
+          <div className="hidden h-5 w-px bg-white/15 sm:block" />
+          <div className="min-w-0 flex-1 sm:flex-none">
+            <div className="truncate text-sm font-semibold text-white">{league.name}</div>
+            <div className="truncate text-[10.5px] text-ink-400">
               {league.teams.length} teams · {league.dynasty ? 'Dynasty' : 'Redraft'} · {league.season}-{String(Number(league.season) + 1).slice(2)} · {Math.round(league.weeksLeft)} wks left
             </div>
           </div>
-          <div className="ml-auto flex flex-wrap items-center gap-3">
-            <div className="flex items-center gap-2">
+          {/* Controls: one swipeable row on phones, right-aligned on desktop. */}
+          <div className="-mx-4 flex w-[calc(100%+2rem)] items-center gap-2 overflow-x-auto px-4 pb-0.5 [scrollbar-width:none] sm:mx-0 sm:ml-auto sm:w-auto sm:flex-wrap sm:gap-3 sm:overflow-visible sm:px-0 sm:pb-0 [&::-webkit-scrollbar]:hidden">
+            <div className="flex shrink-0 items-center gap-2">
               {myTeam && <TeamAvatar name={myTeam.name} src={myTeam.avatar} size={28} />}
-              <select value={myTeamId} onChange={(e) => { setMyTeamId(Number(e.target.value)); setDraft({ theirId: null, give: [], get: [] }) }} className="rounded-[10px] bg-ink-800 px-3 py-1.5 text-[14px] text-white outline-none focus:ring-2 focus:ring-brand/70">
+              <select value={myTeamId} onChange={(e) => { setMyTeamId(Number(e.target.value)); setDraft({ theirId: null, give: [], get: [] }) }} className="max-w-[9.5rem] truncate rounded-[10px] bg-ink-800 px-3 py-1.5 text-[14px] text-white outline-none focus:ring-2 focus:ring-brand/70 sm:max-w-none">
                 {league.teams.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
               </select>
             </div>
             {league.mode === 'points' && (
-              <div title={`Lock-in: each player's week is the one game you lock, so ceiling matters. Detected from league settings: ${league.detectedLock ? 'lock-in' : 'totals'}`}>
+              <div className="shrink-0" title={`Lock-in: each player's week is the one game you lock, so ceiling matters. Detected from league settings: ${league.detectedLock ? 'lock-in' : 'totals'}`}>
                 <Segmented value={league.lock ? 'lock' : 'total'} onChange={(v) => changeLock(v === 'lock')} options={[{ value: 'lock', label: 'Lock-in' }, { value: 'total', label: 'Totals' }]} />
               </div>
             )}
-            <div title={`Detected from league settings: ${league.detectedMode}`}>
+            <div className="shrink-0" title={`Detected from league settings: ${league.detectedMode}`}>
               <Segmented value={league.mode} onChange={changeMode} options={[{ value: 'points', label: 'Points' }, { value: 'cat9', label: '9-Cat' }, { value: 'cat8', label: '8-Cat' }]} />
             </div>
           </div>
         </div>
-        <nav className="mx-auto flex max-w-7xl justify-center overflow-x-auto px-6 pb-3">
+        <nav className="mx-auto hidden max-w-7xl justify-center px-6 pb-3 sm:flex">
           <div className="inline-flex pill-track rounded-full p-1">
             {TABS.map((t) => (
               <button
@@ -107,7 +106,21 @@ export default function App() {
         </nav>
       </header>
 
-      <main className="mx-auto max-w-7xl px-6 py-8">
+      {/* Phone tab bar, iOS style. */}
+      <nav className="material fixed inset-x-0 bottom-0 z-30 border-t border-white/[0.08] pb-[env(safe-area-inset-bottom)] sm:hidden">
+        <div className="grid grid-cols-5">
+          {TABS.map((t) => (
+            <button key={t.id} onClick={() => { setTab(t.id); window.scrollTo({ top: 0 }) }} className={cx('flex flex-col items-center gap-1 pt-2 pb-1.5 text-[10px] font-medium', tab === t.id ? 'text-white' : 'text-ink-400')}>
+              <span className={cx('grid h-7 w-12 place-items-center rounded-full transition-colors', tab === t.id && 'bg-white text-black')}>
+                <TabIcon id={t.id} />
+              </span>
+              {t.short}
+            </button>
+          ))}
+        </div>
+      </nav>
+
+      <main className="mx-auto max-w-7xl px-4 pt-5 pb-28 sm:px-6 sm:py-8">
         {tab === 'rankings' && <Rankings league={league} standings={standings} myTeamId={myTeamId} version={version} />}
         {tab === 'trade' && <TradeCalc league={league} standings={standings} myTeamId={myTeamId} draft={draft} setDraft={setDraft} />}
         {tab === 'finder' && (
@@ -115,7 +128,7 @@ export default function App() {
         )}
         {tab === 'players' && <Players league={league} standings={standings} myTeamId={myTeamId} />}
         {tab === 'playoffs' && <Playoffs league={league} standings={standings} myTeamId={myTeamId} />}
-        <footer className="mt-14 text-center text-[10.5px] text-ink-600">
+        <footer className="mt-14 text-center text-[10.5px] leading-relaxed text-ink-600">
           Data from Sleeper's public API. Projections blend this season's stats with Sleeper projections. Not affiliated with Sleeper or the NBA.
         </footer>
       </main>
@@ -123,3 +136,14 @@ export default function App() {
   )
 }
 
+
+function TabIcon({ id }: { id: Tab }) {
+  const p = { width: 18, height: 18, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeWidth: 2, strokeLinecap: 'round' as const, strokeLinejoin: 'round' as const }
+  switch (id) {
+    case 'rankings': return <svg {...p}><path d="M4 20V10M10 20V4M16 20v-7M22 20H2" /></svg>
+    case 'playoffs': return <svg {...p}><path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0V4ZM7 6H4a3 3 0 0 0 3 4M17 6h3a3 3 0 0 1-3 4" /></svg>
+    case 'trade': return <svg {...p}><path d="M7 7h13l-4-4M17 17H4l4 4" /></svg>
+    case 'finder': return <svg {...p}><circle cx="11" cy="11" r="7" /><path d="m20 20-4-4" /></svg>
+    case 'players': return <svg {...p}><circle cx="9" cy="8" r="3.5" /><path d="M3 20a6 6 0 0 1 12 0M16 4.5a3.5 3.5 0 0 1 0 7M21 20a6 6 0 0 0-3.5-5.5" /></svg>
+  }
+}
