@@ -1,10 +1,11 @@
 import { useMemo, useState } from 'react'
 import type { League, Standing } from '../lib/model'
-import { Card, Headshot, InjuryTag, Label, Segmented, ValueBar, cx, fmt } from './ui'
+import { Card, FormTag, Headshot, InjuryTag, Label, Segmented, Trend, ValueBar, cx, fmt } from './ui'
 
 export function Players({ league, standings, myTeamId }: { league: League; standings: Standing[]; myTeamId: number }) {
   const [q, setQ] = useState('')
   const [who, setWho] = useState<'all' | 'mine' | 'fa'>('all')
+  const [order, setOrder] = useState<'value' | 'up' | 'down'>('value')
   const teamName = useMemo(() => new Map(standings.map((s) => [s.team.id, s.team.name])), [standings])
   const pts = league.mode === 'points'
 
@@ -14,9 +15,10 @@ export function Players({ league, standings, myTeamId }: { league: League; stand
       .filter((p) => p.pos.length && (p.gp > 0 || p.tradeValue > 0 || p.owner != null))
       .filter((p) => (who === 'mine' ? p.owner === myTeamId : who === 'fa' ? p.owner == null : true))
       .filter((p) => !s || p.name.toLowerCase().includes(s) || p.nbaTeam.toLowerCase() === s)
-      .sort((a, b) => b.tradeValue - a.tradeValue || b.metric - a.metric)
+      .filter((p) => order === 'value' || p.tradeValue >= 150) // risers/fallers: skip deep bench noise
+      .sort((a, b) => order === 'up' ? b.valueChange - a.valueChange : order === 'down' ? a.valueChange - b.valueChange : b.tradeValue - a.tradeValue || b.metric - a.metric)
       .slice(0, 200)
-  }, [league, q, who, myTeamId])
+  }, [league, q, who, order, myTeamId])
 
   return (
     <Card className="overflow-hidden">
@@ -24,11 +26,12 @@ export function Players({ league, standings, myTeamId }: { league: League; stand
         <div>
           <Label>Players</Label>
           <h2 className="mt-1 text-xl font-semibold tracking-tight text-white">Player values</h2>
-          <p className="text-sm text-ink-400">Rest-of-season value above the best waiver options in your league.</p>
+          <p className="text-sm text-ink-400">Rest-of-season value above the best waiver options in your league. Values move weekly with recent form.</p>
         </div>
         <div className="flex w-full flex-wrap items-center gap-3 sm:w-auto">
           <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search players or team…" className="w-full rounded-[10px] sm:w-60 bg-ink-800 px-3 py-2 text-[14px] text-white outline-none placeholder:text-ink-400 focus:ring-2 focus:ring-brand/70" />
           <Segmented value={who} onChange={setWho} options={[{ value: 'all', label: 'All' }, { value: 'mine', label: 'My team' }, { value: 'fa', label: 'Free agents' }]} />
+          <Segmented value={order} onChange={setOrder} options={[{ value: 'value', label: 'Value' }, { value: 'up', label: 'Rising' }, { value: 'down', label: 'Falling' }]} />
         </div>
       </div>
       {/* Phones: compact list with the value up front. */}
@@ -41,6 +44,7 @@ export function Players({ league, standings, myTeamId }: { league: League; stand
               <div className="flex items-center gap-1.5">
                 <span className="truncate text-[14px] font-semibold text-white">{p.name}</span>
                 <InjuryTag s={p.injury} />
+                <FormTag form={p.form} />
               </div>
               <div className="truncate text-[11px] text-ink-400">
                 {p.pos.join('/')} · {p.owner != null ? teamName.get(p.owner) : <span className="text-good">Free agent</span>} · {fmt(pts ? p.fpg : p.metric, pts ? 1 : 2)} {pts ? 'fp/g' : 'z'}
@@ -49,6 +53,7 @@ export function Players({ league, standings, myTeamId }: { league: League; stand
             <div className="w-16 shrink-0">
               <div className="text-right text-[14px] font-semibold tabular-nums text-white">{p.tradeValue.toLocaleString()}</div>
               <ValueBar value={p.tradeValue} className="mt-1" />
+              <div className="mt-0.5 text-right"><Trend v={p.valueChange} /></div>
             </div>
           </div>
         ))}
@@ -72,6 +77,7 @@ export function Players({ league, standings, myTeamId }: { league: League; stand
               {pts && <th className="py-2.5 text-right font-medium" title="Roughly a top-10% game">Ceiling</th>}
               {pts && league.lock && <th className="py-2.5 text-right font-medium" title="Expected locked score per week">Lock / wk</th>}
               <th className="py-2.5 text-right font-medium" title="Projected games played rest of season">Games left</th>
+              <th className="py-2.5 text-right font-medium" title="Change in value over the last 7 days">7 days</th>
               <th className="w-40 px-5 py-2.5 text-right font-medium">Value</th>
             </tr>
           </thead>
@@ -83,7 +89,7 @@ export function Players({ league, standings, myTeamId }: { league: League; stand
                   <div className="flex items-center gap-3">
                     <Headshot p={p} size={30} />
                     <div>
-                      <div className="flex items-center gap-2 font-medium text-white">{p.name} <InjuryTag s={p.injury} /></div>
+                      <div className="flex items-center gap-2 font-medium text-white">{p.name} <InjuryTag s={p.injury} /> <FormTag form={p.form} /></div>
                       <div className="text-xs text-ink-400">{p.pos.join('/')} · {p.nbaTeam}{p.age ? ` · ${p.age}y` : ''}</div>
                     </div>
                   </div>
@@ -101,6 +107,7 @@ export function Players({ league, standings, myTeamId }: { league: League; stand
                 {pts && <td className="py-2 text-right tabular-nums text-violet">{fmt(p.ceiling, 1)}</td>}
                 {pts && league.lock && <td className="py-2 text-right font-semibold tabular-nums text-brand">{fmt(p.lockWeek, 1)}</td>}
                 <Num v={p.expGames} d={0} />
+                <td className="py-2 text-right"><Trend v={p.valueChange} /></td>
                 <td className="px-5 py-2">
                   <div className="text-right font-semibold tabular-nums text-white">{p.tradeValue.toLocaleString()}</div>
                   <ValueBar value={p.tradeValue} className="mt-1" />

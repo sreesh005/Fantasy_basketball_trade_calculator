@@ -1,22 +1,25 @@
 import { useMemo, useState } from 'react'
-import { myRemainingGames, simulateSeason, type Forced, type League, type Standing, type TeamOdds } from '../lib/model'
-import { Card, Delta, Label, Segmented, TeamAvatar, cx, fmt, pct } from './ui'
+import { useWorker } from '../lib/compute'
+import { myRemainingGames, type Forced, type League, type Standing, type TeamOdds } from '../lib/model'
+import { Card, Delta, Label, Segmented, Spinner, TeamAvatar, cx, fmt, pct } from './ui'
 
 const SIMS = 10000
 
 export function Playoffs({ league, standings, myTeamId }: { league: League; standings: Standing[]; myTeamId: number }) {
   const S = league.sched
   const [forced, setForced] = useState<Forced>({})
-  const baseline = useMemo(() => simulateSeason(league, standings, myTeamId, {}, SIMS), [league, standings, myTeamId])
-  const odds = useMemo(
-    () => (Object.keys(forced).length ? simulateSeason(league, standings, myTeamId, forced, SIMS) : baseline),
-    [league, standings, myTeamId, forced, baseline],
-  )
+  // Simulations run in a background worker so the page stays responsive on phones.
+  const sim = useWorker<{ baseline: TeamOdds[]; odds: TeamOdds[] }>(league, { kind: 'playoffs', myId: myTeamId, forced, sims: SIMS }, [league, standings, myTeamId, forced])
+  const [last, setLast] = useState<typeof sim>(null)
+  if (sim && sim !== last) setLast(sim)
+  const shown = sim ?? last // keep the previous numbers on screen while a what-if recomputes
   const games = useMemo(() => myRemainingGames(league, standings, myTeamId), [league, standings, myTeamId])
 
   if (!S || !S.weeks.length) {
     return <Card className="p-12 text-center text-ink-400">No remaining regular-season schedule found for this league, so there is nothing to simulate.</Card>
   }
+  if (!shown) return <div className="grid place-items-center py-24"><Spinner label="Simulating the season…" /></div>
+  const { baseline, odds } = shown
 
   const team = (id: number) => standings.find((s) => s.team.id === id)!.team
   const me = odds.find((o) => o.teamId === myTeamId)!

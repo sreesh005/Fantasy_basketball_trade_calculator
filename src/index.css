@@ -72,6 +72,8 @@ body {
 .pill-track { background: rgb(0 0 0 / 0.28); backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px); box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.08); }
 
 select { color-scheme: dark; }
+/* Phones: no double-tap-zoom delay or grey tap flash on controls. */
+button, a, select, input, [role="button"] { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
 select option { background: #2c323a; color: #f7f8fa; }
 ::selection { background: rgb(255 61 95 / 0.4); }
 ::-webkit-scrollbar { width: 10px; height: 10px; }

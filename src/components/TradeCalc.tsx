@@ -1,6 +1,6 @@
 import { useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
 import { CAT_LABEL, catsFor, evalMultiTrade, groupOf, packageValue, type League, type MultiTradeResult, type Player, type Standing, type TeamImpact } from '../lib/model'
-import { Card, Delta, Headshot, InjuryTag, Label, TeamAvatar, cx, fmt, pct } from './ui'
+import { Card, Delta, Headshot, InjuryTag, Label, TeamAvatar, Trend, cx, fmt, pct } from './ui'
 
 /** give = players Team 1 sends; get = players Team 2 sends (from any teams); dest = where each sent player goes. */
 export interface TradeDraft { leftId?: number | null; theirId?: number | null; give: string[]; get: string[]; dest?: Record<string, number> }
@@ -189,6 +189,7 @@ function Side({ title, subtitle, league, posRank, search, players, adj, total, o
                 <div className="mt-0.5 flex min-w-0 items-center gap-1.5">
                   <span className="shrink-0 rounded-full bg-ink-700 px-1.5 py-px text-[10px] font-semibold text-ink-300">{posRank.get(p.id)}</span>
                   <InjuryTag s={p.injury} />
+                  <Trend v={p.valueChange} />
                   {extra(p)}
                 </div>
               </div>

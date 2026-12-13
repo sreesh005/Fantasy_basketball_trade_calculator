@@ -1,20 +1,22 @@
-import { useMemo, useState } from 'react'
+import { useDeferredValue, useMemo, useState } from 'react'
 import { Landing } from './components/Landing'
 import { Rankings } from './components/Rankings'
 import { TradeCalc, type TradeDraft } from './components/TradeCalc'
 import { Finder } from './components/Finder'
 import { Players } from './components/Players'
 import { Playoffs } from './components/Playoffs'
+import { Waivers } from './components/Waivers'
 import { Logo, Segmented, Spinner, TeamAvatar, cx } from './components/ui'
 import { loadDemoLeague, loadSleeperLeague, setLogProgress, setMode } from './lib/load'
 import { projectLeague, type League, type Mode } from './lib/model'
 
-type Tab = 'rankings' | 'playoffs' | 'trade' | 'finder' | 'players'
+type Tab = 'rankings' | 'playoffs' | 'trade' | 'finder' | 'waivers' | 'players'
 const TABS: { id: Tab; label: string; short: string }[] = [
   { id: 'rankings', label: 'Power Rankings', short: 'Rankings' },
   { id: 'playoffs', label: 'Playoff Odds', short: 'Playoffs' },
   { id: 'trade', label: 'Trade Calculator', short: 'Trade' },
   { id: 'finder', label: 'Trade Finder', short: 'Finder' },
+  { id: 'waivers', label: 'Waiver Wire', short: 'Waivers' },
   { id: 'players', label: 'Player Values', short: 'Players' },
 ]
 
@@ -24,6 +26,8 @@ export default function App() {
   const [loading, setLoading] = useState('')
   const [error, setError] = useState('')
   const [tab, setTab] = useState<Tab>('rankings')
+  // The tab bar highlights instantly; page content follows as a deferred render.
+  const view = useDeferredValue(tab)
   const [version, setVersion] = useState(0)
   const [draft, setDraft] = useState<TradeDraft>({ theirId: null, give: [], get: [] })
 
@@ -55,6 +59,8 @@ export default function App() {
     )
 
   const changeMode = (m: Mode) => { setMode(league, m); setVersion((v) => v + 1) }
+  // Switch tabs immediately; heavy tab content renders as a low-priority update.
+  const go = (t: Tab) => { setTab(t); window.scrollTo({ top: 0 }) }
   const changeLock = (lock: boolean) => { setMode(league, league.mode, lock); setVersion((v) => v + 1) }
   const myTeam = league.teams.find((t) => t.id === myTeamId)
 
@@ -96,7 +102,7 @@ export default function App() {
             {TABS.map((t) => (
               <button
                 key={t.id}
-                onClick={() => setTab(t.id)}
+                onClick={() => go(t.id)}
                 className={cx('rounded-full px-4 py-1 text-[13px] font-medium whitespace-nowrap transition-all', tab === t.id ? 'bg-white text-black shadow-[0_4px_14px_rgba(0,0,0,0.25)]' : 'text-ink-100/90 hover:text-white')}
               >
                 {t.label}
@@ -107,10 +113,16 @@ export default function App() {
       </header>
 
       {/* Phone tab bar, iOS style. */}
-      <nav className="material fixed inset-x-0 bottom-0 z-30 border-t border-white/[0.08] pb-[env(safe-area-inset-bottom)] sm:hidden">
-        <div className="grid grid-cols-5">
+      <nav className="material fixed inset-x-0 bottom-0 z-50 border-t border-white/[0.08] pb-[max(env(safe-area-inset-bottom),12px)] sm:hidden">
+        <div className="grid" style={{ gridTemplateColumns: `repeat(${TABS.length}, minmax(0, 1fr))` }}>
           {TABS.map((t) => (
-            <button key={t.id} onClick={() => { setTab(t.id); window.scrollTo({ top: 0 }) }} className={cx('flex flex-col items-center gap-1 pt-2 pb-1.5 text-[10px] font-medium', tab === t.id ? 'text-white' : 'text-ink-400')}>
+            <button
+              key={t.id}
+              type="button"
+              aria-current={tab === t.id ? 'page' : undefined}
+              onClick={() => go(t.id)}
+              className={cx('flex min-h-14 select-none flex-col items-center justify-center gap-1 pt-2 pb-1 text-[10px] font-medium', tab === t.id ? 'text-white' : 'text-ink-400')}
+            >
               <span className={cx('grid h-7 w-12 place-items-center rounded-full transition-colors', tab === t.id && 'bg-white text-black')}>
                 <TabIcon id={t.id} />
               </span>
@@ -121,13 +133,14 @@ export default function App() {
       </nav>
 
       <main className="mx-auto max-w-7xl px-4 pt-5 pb-28 sm:px-6 sm:py-8">
-        {tab === 'rankings' && <Rankings league={league} standings={standings} myTeamId={myTeamId} version={version} />}
-        {tab === 'trade' && <TradeCalc league={league} standings={standings} myTeamId={myTeamId} draft={draft} setDraft={setDraft} />}
-        {tab === 'finder' && (
+        {view === 'rankings' && <Rankings league={league} standings={standings} myTeamId={myTeamId} version={version} />}
+        {view === 'trade' && <TradeCalc league={league} standings={standings} myTeamId={myTeamId} draft={draft} setDraft={setDraft} />}
+        {view === 'finder' && (
           <Finder league={league} standings={standings} myTeamId={myTeamId} onOpen={(t) => { setDraft({ give: t.give, get: t.get, dest: Object.fromEntries(t.give.map((id) => [id, t.theirId])) }); setTab('trade') }} />
         )}
-        {tab === 'players' && <Players league={league} standings={standings} myTeamId={myTeamId} />}
-        {tab === 'playoffs' && <Playoffs league={league} standings={standings} myTeamId={myTeamId} />}
+        {view === 'players' && <Players league={league} standings={standings} myTeamId={myTeamId} />}
+        {view === 'playoffs' && <Playoffs league={league} standings={standings} myTeamId={myTeamId} />}
+        {view === 'waivers' && <Waivers league={league} standings={standings} myTeamId={myTeamId} />}
         <footer className="mt-14 text-center text-[10.5px] leading-relaxed text-ink-600">
           Data from Sleeper's public API. Projections blend this season's stats with Sleeper projections. Not affiliated with Sleeper or the NBA.
         </footer>
@@ -144,6 +157,7 @@ function TabIcon({ id }: { id: Tab }) {
     case 'playoffs': return <svg {...p}><path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0V4ZM7 6H4a3 3 0 0 0 3 4M17 6h3a3 3 0 0 1-3 4" /></svg>
     case 'trade': return <svg {...p}><path d="M7 7h13l-4-4M17 17H4l4 4" /></svg>
     case 'finder': return <svg {...p}><circle cx="11" cy="11" r="7" /><path d="m20 20-4-4" /></svg>
+    case 'waivers': return <svg {...p}><path d="M12 5v14M5 12h14" /><circle cx="12" cy="12" r="9" /></svg>
     case 'players': return <svg {...p}><circle cx="9" cy="8" r="3.5" /><path d="M3 20a6 6 0 0 1 12 0M16 4.5a3.5 3.5 0 0 1 0 7M21 20a6 6 0 0 0-3.5-5.5" /></svg>
   }
 }

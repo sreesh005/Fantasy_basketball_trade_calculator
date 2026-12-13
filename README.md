@@ -6,7 +6,8 @@ A fantasy basketball trade calculator for **Sleeper** leagues. Enter a Sleeper u
 - **Playoff Odds**: 10,000 simulations of the rest of the season on your league's real schedule: playoff, bye and title odds, your seed chances, and win/loss what-ifs for your remaining games.
 - **Trade Calculator**: Team 1 vs Team 2, where Team 2 can include players from several teams (3-team trades). It shows value on each side with a consolidation adjustment, and the win-rate impact on every team involved.
 - **Trade Finder**: deals that raise your win rate at a fair price, or every package that would land one specific player you target.
-- **Player Values**: rest-of-season value above the best free agents in your league, with game-to-game spread and ceiling.
+- **Waiver Wire**: the best free agents for your roster, ranked by weekly output added over the player you'd drop, with hot/cold form.
+- **Player Values**: rest-of-season value above the best free agents in your league, with game-to-game spread, ceiling, hot/cold form and the 7-day change in value (sort by Rising / Falling).
 
 Only Sleeper is supported for now (its API is public and needs no login). ESPN may come later.
 
@@ -32,4 +33,6 @@ Import this repository in Vercel. It detects Vite automatically (see `vercel.jso
 - **Team projection**: greedy lineup that respects position slots. Bench players cover games starters miss at 60% efficiency.
 - **Matchup odds**: normal approximation. Points leagues compare weekly scores; category leagues use the probability of winning each category.
 - **Lock-in leagues** (Sleeper `game_mode: 1`, or set with the Lock-in/Totals switch): each player's week is the one game you lock. The model fetches every player's game logs to measure game-to-game spread, then values each slot as an optimal-stopping problem: with `k` games left, `V(k) = E[max(X, V(k-1))]`. It accounts for the team's games that week and the player's chance of playing. High-ceiling players gain value; steady players lose it.
+- **Recent form**: each player's per-game line is nudged toward his last 6 games (weight `0.4 × n/(n+4)`). Values are computed twice, as of a week ago and as of today, to give each player a week-over-week change. Sitting out doesn't move form; only new games do.
+- **Background worker**: playoff simulations and the trade finder run in a Web Worker (`src/lib/worker.ts`), so the page stays responsive on phones.
 - **Playoff odds** (`simulateSeason`): pulls the remaining Sleeper schedule (`/league/{id}/matchups/{week}` up to `playoff_week_start - 1`), current records and points for. It then simulates the season 10,000 times, drawing each weekly score from the team's projection and spread and counting the live week's points so far. Seeding is by wins, with ties broken on points for. The playoff bracket is simulated too (top-two byes, two-week rounds if the league uses them). You can force a win or loss in any of your games to see how the odds move.

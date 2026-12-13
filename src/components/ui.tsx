@@ -122,3 +122,22 @@ export function useWidth<T extends HTMLElement>(fallback = 640) {
   }, [])
   return [ref, w] as const
 }
+
+/** Week-over-week value change: ▲ +312 / ▼ −210. */
+export function Trend({ v, className }: { v: number; className?: string }) {
+  if (Math.abs(v) < 25) return <span className={cx('text-[11px] tabular-nums text-ink-400', className)} title="About the same as a week ago">–</span>
+  const up = v > 0
+  return (
+    <span className={cx('inline-flex items-center gap-0.5 text-[11px] font-semibold tabular-nums', up ? 'text-good' : 'text-bad', className)} title={`${up ? 'Up' : 'Down'} ${Math.abs(Math.round(v)).toLocaleString()} in value over the last 7 days`}>
+      <svg width="8" height="8" viewBox="0 0 8 8" aria-hidden="true">{up ? <path d="M4 1 7 6H1Z" fill="currentColor" /> : <path d="M4 7 1 2h6Z" fill="currentColor" />}</svg>
+      {Math.abs(Math.round(v)).toLocaleString()}
+    </span>
+  )
+}
+
+/** Hot / cold tag from recent form (fantasy pts per game vs season). */
+export function FormTag({ form }: { form: number }) {
+  if (form >= 3) return <span className="rounded-full bg-[#ff9a3c]/15 px-1.5 py-px text-[10px] font-semibold text-[#ffb060]" title={`+${form.toFixed(1)} fp/g over his last 6 games`}>HOT</span>
+  if (form <= -3) return <span className="rounded-full bg-[#64b5ff]/15 px-1.5 py-px text-[10px] font-semibold text-[#8cc8ff]" title={`${form.toFixed(1)} fp/g over his last 6 games`}>COLD</span>
+  return null
+}

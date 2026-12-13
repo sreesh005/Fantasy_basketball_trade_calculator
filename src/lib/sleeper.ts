@@ -98,12 +98,12 @@ export function getUniverse(season: string): Promise<Universe> {
 }
 
 // ---------- per-game logs (for ceiling / lock-in modelling) ----------
-export type GameLine = Record<string, number>
+export type GameLine = Record<string, number> // stat keys, plus `day` (days since epoch)
 const LOG_KEYS = ['pts', 'reb', 'ast', 'stl', 'blk', 'to', 'tpm', 'dd', 'td', 'tf', 'ff', 'bonus_pt_40p', 'bonus_pt_50p', 'bonus_reb_20p', 'bonus_ast_15p', 'fgm', 'fga', 'ftm', 'fta', 'min']
 const logMem = new Map<string, GameLine[]>()
 
 function cacheKey(season: string) {
-  return `hl-logs:${season}:${new Date().toISOString().slice(0, 10)}`
+  return `hl-logs2:${season}:${new Date().toISOString().slice(0, 10)}`
 }
 
 export async function getGameLogs(season: string, ids: string[], onProgress?: (done: number, total: number) => void) {
@@ -121,7 +121,7 @@ export async function getGameLogs(season: string, ids: string[], onProgress?: (d
     while (todo.length) {
       const id = todo.pop()!
       try {
-        const weeks = await get<Record<string, { stats?: Record<string, number> }[]>>(
+        const weeks = await get<Record<string, { date?: string | null; stats?: Record<string, number> }[]>>(
           `${COM}/stats/nba/player/${id}?season_type=regular&season=${season}&grouping=week`,
         )
         const games: GameLine[] = []
@@ -132,6 +132,8 @@ export async function getGameLogs(season: string, ids: string[], onProgress?: (d
             if (!s || !((s.min ?? 0) > 0 || s.pts != null)) continue
             const line: GameLine = {}
             for (const k of LOG_KEYS) if (s[k]) line[k] = s[k]
+            // Game date as a day number, for recent-form and week-over-week value changes.
+            if (g.date) line.day = Math.floor(Date.parse(g.date + 'T12:00:00Z') / 864e5)
             games.push(line)
           }
         }
@@ -146,7 +148,7 @@ export async function getGameLogs(season: string, ids: string[], onProgress?: (d
   try {
     for (let i = 0; i < localStorage.length; i++) {
       const k = localStorage.key(i)
-      if (k?.startsWith('hl-logs:') && k !== key) localStorage.removeItem(k)
+      if (k?.startsWith('hl-logs') && k !== key) localStorage.removeItem(k)
     }
     localStorage.setItem(key, JSON.stringify(Object.fromEntries(logMem)))
   } catch { /* quota: fine, memory cache still works */ }

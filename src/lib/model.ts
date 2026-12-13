@@ -42,6 +42,11 @@ export interface Player {
   lockWeek: number // expected locked score per week (lock-in leagues), schedule + health aware
   lockHealthy: number // same, for a healthy player on an average schedule
   lockSd: number
+  pgBase?: Record<string, number> // season per-game line before the recent-form adjustment
+  recentFpg: number // fantasy pts per game over his last 6 games (0 if too few games)
+  form: number // recent minus season fantasy pts per game
+  valueChange: number // trade value now minus a week ago
+  rankChange: number // positive = moved up the rankings this week
 }
 
 export interface Team {
@@ -171,14 +176,65 @@ export function buildPlayers(u: Universe, include: Set<string>) {
       lockWeek: 0,
       lockHealthy: 0,
       lockSd: 0,
+      recentFpg: 0,
+      form: 0,
+      valueChange: 0,
+      rankChange: 0,
     }
   }
   return { players, refGames, weeksLeft }
 }
 
 // ---------- valuation ----------
+const DAY = () => Math.floor(Date.now() / 864e5)
+const FORM_GAMES = 6
+
+/**
+ * Values everyone twice: as of a week ago and as of today, so each player carries a real
+ * week-over-week change driven by how he has played lately.
+ */
 export function valuate(L: League) {
+  const today = DAY()
+  valuePass(L, today - 7)
+  const prev = new Map(Object.values(L.players).map((p) => [p.id, [p.tradeValue, p.marketRank]]))
+  valuePass(L, today)
+  for (const p of Object.values(L.players)) {
+    const [v, r] = prev.get(p.id) ?? [p.tradeValue, p.marketRank]
+    p.valueChange = p.tradeValue - v
+    p.rankChange = r - p.marketRank
+  }
+}
+
+/** Games known by day `asOf` (undated lines count as known). */
+const logsAsOf = (p: Player, asOf: number) => p.logs.filter((g) => g.day == null || g.day <= asOf)
+
+/** Nudge each player's per-game line toward his last 6 games. Sitting out doesn't change form; only new games do. */
+function applyForm(L: League, all: Player[], asOf: number) {
+  const fp = (g: Record<string, number>) => Object.entries(L.scoring).reduce((s, [k, w]) => s + (g[k] ?? 0) * w, 0)
+  for (const p of all) {
+    if (!p.pgBase) p.pgBase = { ...p.pg }
+    const pg: Record<string, number> = { ...p.pgBase }
+    const known = logsAsOf(p, asOf)
+    const recent = [...known].sort((a, b) => (a.day ?? 0) - (b.day ?? 0)).slice(-FORM_GAMES)
+    p.recentFpg = 0
+    p.form = 0
+    if (known.length >= FORM_GAMES + 2) {
+      const avg = (xs: Record<string, number>[], k: string) => xs.reduce((s, g) => s + (g[k] ?? 0), 0) / xs.length
+      const w = 0.4 * (recent.length / (recent.length + 4))
+      for (const k of Object.keys(pg)) {
+        if (k === 'sp' || k === 'min' || k === 'day') continue
+        pg[k] = Math.max(0, pg[k] + w * (avg(recent, k) - avg(known, k)))
+      }
+      p.recentFpg = recent.reduce((s, g) => s + fp(g), 0) / recent.length
+      p.form = p.recentFpg - known.reduce((s, g) => s + fp(g), 0) / known.length
+    }
+    p.pg = pg
+  }
+}
+
+function valuePass(L: League, asOf: number) {
   const all = Object.values(L.players)
+  applyForm(L, all, asOf)
   for (const p of all) p.fpg = Object.entries(L.scoring).reduce((s, [k, w]) => s + (p.pg[k] ?? 0) * w, 0)
 
   // z-scores over a fantasy-relevant pool (by minutes)
@@ -201,7 +257,7 @@ export function valuate(L: League) {
     for (const p of all) p.z[c] = (raw[c](p) - mean) / sd
   }
   const cats = catsFor(L.mode)
-  computeCeilings(L, all)
+  computeCeilings(L, all, asOf)
   const lockOn = L.mode === 'points' && L.lock
   for (const p of all) p.metric = L.mode !== 'points' ? cats.reduce((s, c) => s + p.z[c], 0) : lockOn ? p.lockHealthy : p.fpg
   // share of a full, healthy rest-of-season this player will deliver
@@ -570,13 +626,13 @@ function binom(n: number, k: number) {
   return r
 }
 
-function computeCeilings(L: League, all: Player[]) {
+function computeCeilings(L: League, all: Player[], asOf: number) {
   const fp = (g: GameLine) => Object.entries(L.scoring).reduce((s, [k, w]) => s + (g[k] ?? 0) * w, 0)
   // League-wide prior for spread relative to average, from players with real samples.
   const ratios: number[] = []
   const emp = new Map<string, { n: number; sd: number }>()
   for (const p of all) {
-    const xs = p.logs.map(fp)
+    const xs = logsAsOf(p, asOf).map(fp)
     const n = xs.length
     if (n < 2) continue
     const m = xs.reduce((a, b) => a + b, 0) / n
@@ -877,4 +933,50 @@ export function myRemainingGames(L: League, base: Standing[], myId: number) {
     }
   })
   return out
+}
+
+// ---------- waiver wire ----------
+export interface WaiverPick {
+  player: Player
+  drop: Player | null
+  delta: number // change in your projected win rate
+  weekly: number // change in your weekly output (points / locked points; category leagues: summed z)
+  upgrade: number // his expected weekly contribution minus the dropped player's (availability included)
+}
+
+/**
+ * Best free agents for your team: each candidate is added and the least painful of your three
+ * lowest-value players is dropped, then your whole-league win rate is re-projected.
+ */
+export function waiverTargets(L: League, base: Standing[], myId: number, group: Group | 'all' = 'all'): WaiverPick[] {
+  const me = base.find((s) => s.team.id === myId)
+  if (!me) return []
+  const projs = base.map((s) => s.proj)
+  const fas = Object.values(L.players)
+    .filter((p) => p.owner == null && p.pos.length && p.nbaTeam !== 'FA' && p.expGames > 0)
+    .filter((p) => group === 'all' || groupOf(p) === group)
+  // Shortlist: best by value plus anyone running hot, so breakout players surface.
+  const byValue = [...fas].sort((a, b) => b.rosValue - a.rosValue).slice(0, 45)
+  const hot = [...fas].sort((a, b) => b.form - a.form).slice(0, 15)
+  const pool = [...new Map([...byValue, ...hot].map((p) => [p.id, p])).values()]
+  const mine = me.team.playerIds.map((id) => L.players[id]).filter(Boolean)
+  const drops = [...mine].sort((a, b) => a.tradeValue - b.tradeValue || a.rosValue - b.rosValue).slice(0, 3)
+  const weeklyOf = (t: TeamProj) => (L.mode === 'points' ? t.points : t.lineup.reduce((s, l) => s + l.player.metric, 0))
+  const out: WaiverPick[] = []
+  for (const fa of pool) {
+    let best: WaiverPick | null = null
+    for (const d of drops.length ? drops : [null]) {
+      const ids = me.team.playerIds.filter((id) => id !== d?.id).concat(fa.id)
+      const myA = projectTeam(L, myId, ids)
+      const after = projs.map((p) => (p.teamId === myId ? myA : p))
+      const delta = winPct(L, myA, after) - me.win
+      const upgrade = weeklyContribution(L, fa) - (d ? weeklyContribution(L, d) : 0)
+      const pick = { player: fa, drop: d, delta, weekly: weeklyOf(myA) - weeklyOf(me.proj), upgrade }
+      if (!best || delta > best.delta + 1e-4 || (Math.abs(delta - best.delta) <= 1e-4 && upgrade > best.upgrade)) best = pick
+    }
+    if (best) out.push(best)
+  }
+  // Win-rate gains first (pickups that crack your lineup), then the biggest weekly upgrade over the drop.
+  const tier = (w: WaiverPick) => Math.round(w.delta * 1000) // 0.1-pt buckets
+  return out.sort((a, b) => tier(b) - tier(a) || b.upgrade - a.upgrade).slice(0, 25)
 }

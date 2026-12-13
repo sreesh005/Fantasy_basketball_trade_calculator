@@ -1,5 +1,6 @@
-import { useEffect, useState } from 'react'
-import { findTrades, findTradesFor, type FoundTrade, type League, type Standing } from '../lib/model'
+import { useState } from 'react'
+import { useWorker } from '../lib/compute'
+import { type FoundTrade, type League, type Standing } from '../lib/model'
 import { PlayerSearch } from './TradeCalc'
 import { Card, Delta, Headshot, InjuryTag, Label, Segmented, Spinner, TeamAvatar } from './ui'
 
@@ -16,22 +17,16 @@ export function Finder({ league, standings, myTeamId, onOpen }: {
   const [fair, setFair] = useState<keyof typeof FAIRNESS>('strict')
   const [target, setTarget] = useState<string>('all')
   const [player, setPlayer] = useState<string | null>(null) // a specific player to trade for
-  const [res, setRes] = useState<FoundTrade[] | null>(null)
   const lock = league.mode === 'points' && league.lock
   const [sort, setSort] = useState<'win' | 'ceiling'>('win')
-  const shown = !res ? null : sort === 'win' || !lock ? res : [...res].sort((a, b) => b.ceilDelta + 40 * b.hiddenEdge - (a.ceilDelta + 40 * a.hiddenEdge))
 
-  useEffect(() => {
-    setRes(null)
-    const h = setTimeout(() => {
-      setRes(
-        player
-          ? findTradesFor(league, standings, myTeamId, player, FAIRNESS[fair])
-          : findTrades(league, standings, myTeamId, { ...FAIRNESS[fair], targetId: target === 'all' ? undefined : Number(target) }),
-      )
-    }, 30)
-    return () => clearTimeout(h)
-  }, [league, standings, myTeamId, fair, target, player])
+  // Trade search runs in a background worker so taps stay responsive.
+  const res = useWorker<FoundTrade[]>(
+    league,
+    { kind: 'finder', myId: myTeamId, ...FAIRNESS[fair], targetId: target === 'all' ? undefined : Number(target), playerId: player },
+    [league, standings, myTeamId, fair, target, player],
+  )
+  const shown = !res ? null : sort === 'win' || !lock ? res : [...res].sort((a, b) => b.ceilDelta + 40 * b.hiddenEdge - (a.ceilDelta + 40 * a.hiddenEdge))
   const targetP = player ? league.players[player] : null
 
   const teamOf = (id: number) => standings.find((s) => s.team.id === id)!.team
