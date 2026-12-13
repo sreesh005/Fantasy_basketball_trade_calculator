@@ -1,0 +1,95 @@
+import { useMemo, useState } from 'react'
+import type { League, Standing } from '../lib/model'
+import { Card, Headshot, InjuryTag, Label, Segmented, ValueBar, cx, fmt } from './ui'
+
+export function Players({ league, standings, myTeamId }: { league: League; standings: Standing[]; myTeamId: number }) {
+  const [q, setQ] = useState('')
+  const [who, setWho] = useState<'all' | 'mine' | 'fa'>('all')
+  const teamName = useMemo(() => new Map(standings.map((s) => [s.team.id, s.team.name])), [standings])
+  const pts = league.mode === 'points'
+
+  const rows = useMemo(() => {
+    const s = q.trim().toLowerCase()
+    return Object.values(league.players)
+      .filter((p) => p.pos.length && (p.gp > 0 || p.tradeValue > 0 || p.owner != null))
+      .filter((p) => (who === 'mine' ? p.owner === myTeamId : who === 'fa' ? p.owner == null : true))
+      .filter((p) => !s || p.name.toLowerCase().includes(s) || p.nbaTeam.toLowerCase() === s)
+      .sort((a, b) => b.tradeValue - a.tradeValue || b.metric - a.metric)
+      .slice(0, 200)
+  }, [league, q, who, myTeamId])
+
+  return (
+    <Card className="overflow-hidden">
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-white/[0.08] px-6 py-5">
+        <div>
+          <Label>Players</Label>
+          <h2 className="mt-1 text-xl font-semibold tracking-tight text-white">Player values</h2>
+          <p className="text-sm text-ink-400">Rest-of-season value above the best waiver options in your league.</p>
+        </div>
+        <div className="flex flex-wrap items-center gap-3">
+          <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search players or team…" className="w-60 rounded-[10px] bg-ink-800 px-3 py-2 text-[14px] text-white outline-none placeholder:text-ink-400 focus:ring-2 focus:ring-brand/70" />
+          <Segmented value={who} onChange={setWho} options={[{ value: 'all', label: 'All' }, { value: 'mine', label: 'My team' }, { value: 'fa', label: 'Free agents' }]} />
+        </div>
+      </div>
+      <div className="overflow-x-auto">
+        <table className="w-full text-sm">
+          <thead className="text-left text-[10px] text-ink-400">
+            <tr className="border-b border-white/[0.08]">
+              <th className="px-5 py-2.5 font-medium">#</th>
+              <th className="py-2.5 font-medium">Player</th>
+              <th className="py-2.5 font-medium">Owner</th>
+              <th className="py-2.5 text-right font-medium">GP</th>
+              <th className="py-2.5 text-right font-medium">MIN</th>
+              <th className="py-2.5 text-right font-medium">PTS</th>
+              <th className="py-2.5 text-right font-medium">REB</th>
+              <th className="py-2.5 text-right font-medium">AST</th>
+              <th className="py-2.5 text-right font-medium">STL</th>
+              <th className="py-2.5 text-right font-medium">BLK</th>
+              <th className="py-2.5 text-right font-medium">{pts ? 'FP/G' : 'Z'}</th>
+              {pts && <th className="py-2.5 text-right font-medium" title="Game-to-game spread of fantasy points">± SD</th>}
+              {pts && <th className="py-2.5 text-right font-medium" title="Roughly a top-10% game">Ceiling</th>}
+              {pts && league.lock && <th className="py-2.5 text-right font-medium" title="Expected locked score per week">Lock / wk</th>}
+              <th className="py-2.5 text-right font-medium" title="Projected games played rest of season">Games left</th>
+              <th className="w-40 px-5 py-2.5 text-right font-medium">Value</th>
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-white/[0.04]">
+            {rows.map((p, i) => (
+              <tr key={p.id} className={cx('hover:bg-white/[0.03]', p.owner === myTeamId && 'bg-brand/[0.05]')}>
+                <td className="px-5 py-2 text-ink-400 tabular-nums">{i + 1}</td>
+                <td className="py-2">
+                  <div className="flex items-center gap-3">
+                    <Headshot p={p} size={30} />
+                    <div>
+                      <div className="flex items-center gap-2 font-medium text-white">{p.name} <InjuryTag s={p.injury} /></div>
+                      <div className="text-xs text-ink-400">{p.pos.join('/')} · {p.nbaTeam}{p.age ? ` · ${p.age}y` : ''}</div>
+                    </div>
+                  </div>
+                </td>
+                <td className="max-w-40 truncate py-2 text-ink-300">{p.owner != null ? teamName.get(p.owner) : <span className="text-good">Free agent</span>}</td>
+                <Num v={p.gp} d={0} />
+                <Num v={p.min} />
+                <Num v={p.pg.pts ?? 0} />
+                <Num v={p.pg.reb ?? 0} />
+                <Num v={p.pg.ast ?? 0} />
+                <Num v={p.pg.stl ?? 0} />
+                <Num v={p.pg.blk ?? 0} />
+                <td className="py-2 text-right font-semibold tabular-nums text-ink-100">{fmt(pts ? p.fpg : p.metric, pts ? 1 : 2)}</td>
+                {pts && <Num v={p.fpSd} />}
+                {pts && <td className="py-2 text-right tabular-nums text-violet">{fmt(p.ceiling, 1)}</td>}
+                {pts && league.lock && <td className="py-2 text-right font-semibold tabular-nums text-brand">{fmt(p.lockWeek, 1)}</td>}
+                <Num v={p.expGames} d={0} />
+                <td className="px-5 py-2">
+                  <div className="text-right font-semibold tabular-nums text-white">{p.tradeValue.toLocaleString()}</div>
+                  <ValueBar value={p.tradeValue} className="mt-1" />
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </Card>
+  )
+}
+
+const Num = ({ v, d = 1 }: { v: number; d?: number }) => <td className="py-2 text-right tabular-nums text-ink-300">{fmt(v, d)}</td>
