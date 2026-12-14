@@ -14,7 +14,7 @@ self.onmessage = (e: MessageEvent<{ id: number; league: League; job: Job }>) => 
     const odds = Object.keys(job.forced).length ? simulateSeason(league, standings, job.myId, job.forced, job.sims) : baseline
     result = { baseline, odds }
   } else if (job.playerId) {
-    result = findTradesFor(league, standings, job.myId, job.playerId, { theirMin: job.theirMin })
+    result = findTradesFor(league, standings, job.myId, job.playerId, { theirMin: job.theirMin, awayId: job.awayId })
   } else if (job.awayId) {
     result = findTradesAway(league, standings, job.myId, job.awayId, { theirMin: job.theirMin, myMin: job.myMin, targetId: job.targetId })
   } else {

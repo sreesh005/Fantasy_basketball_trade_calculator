@@ -412,7 +412,7 @@ export function PlayerSearch({ league, candidates, exclude, onPick, placeholder,
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" className="text-ink-400"><circle cx="11" cy="11" r="7" stroke="currentColor" strokeWidth="2" /><path d="M20 20l-4-4" stroke="currentColor" strokeWidth="2" strokeLinecap="round" /></svg>
       </div>
       {focus && matches.length > 0 && (
-        <div className={cx('material absolute top-full z-30 mt-1.5 w-[min(20rem,calc(100vw-1.5rem))] overflow-hidden rounded-xl p-1 shadow-[0_10px_40px_rgba(0,0,0,0.6)] ring-1 ring-white/10 sm:inset-x-0 sm:w-auto', align === 'right' ? 'right-0' : 'left-0')}>
+        <div className={cx('absolute top-full z-30 bg-[#2a3038] mt-1.5 w-[min(20rem,calc(100vw-1.5rem))] overflow-hidden rounded-xl p-1 shadow-[0_16px_48px_rgba(0,0,0,0.75)] ring-1 ring-white/15 sm:inset-x-0 sm:w-auto', align === 'right' ? 'right-0' : 'left-0')}>
           {matches.map((p, i) => (
             <button
               key={p.id}

@@ -24,12 +24,12 @@ export function Finder({ league, standings, myTeamId, onOpen }: {
   // Trade search runs in a background worker so taps stay responsive.
   const res = useWorker<FoundTrade[]>(
     league,
-    { kind: 'finder', myId: myTeamId, ...FAIRNESS[fair], targetId: target === 'all' ? undefined : Number(target), playerId: player, awayId: player ? null : away },
+    { kind: 'finder', myId: myTeamId, ...FAIRNESS[fair], targetId: target === 'all' ? undefined : Number(target), playerId: player, awayId: away },
     [league, standings, myTeamId, fair, target, player, away],
   )
   const shown = !res ? null : sort === 'win' || !lock ? res : [...res].sort((a, b) => b.ceilDelta + 40 * b.hiddenEdge - (a.ceilDelta + 40 * a.hiddenEdge))
   const targetP = player ? league.players[player] : null
-  const awayP = away && !player ? league.players[away] : null
+  const awayP = away ? league.players[away] : null
   const myIds = standings.find((s) => s.team.id === myTeamId)?.team.playerIds ?? []
 
   const teamOf = (id: number) => standings.find((s) => s.team.id === id)!.team
@@ -59,7 +59,7 @@ export function Finder({ league, standings, myTeamId, onOpen }: {
           <div>
             <Label className="mb-2">Target a player</Label>
             {targetP ? (
-              <Chosen p={targetP} sub={targetP.owner != null ? teamOf(targetP.owner).name : ''} note="Packages from your roster that land him, best for you first." onClear={() => setPlayer(null)} />
+              <Chosen p={targetP} sub={targetP.owner != null ? teamOf(targetP.owner).name : ''} note={awayP ? `Deals built around ${awayP.name} that land him, best for you first.` : 'Packages from your roster that land him, best for you first.'} onClear={() => setPlayer(null)} />
             ) : (
               <PlayerSearch
                 league={league}
@@ -67,14 +67,14 @@ export function Finder({ league, standings, myTeamId, onOpen }: {
                 exclude={[]}
                 ownerName={(p) => (p.owner != null ? teamOf(p.owner).name : '')}
                 placeholder="e.g. Jokić: see what it would take to get him"
-                onPick={(p) => { setPlayer(p.id); setAway(null) }}
+                onPick={(p) => setPlayer(p.id)}
               />
             )}
           </div>
           <div>
             <Label className="mb-2">Trade away one of yours</Label>
             {awayP ? (
-              <Chosen p={awayP} sub="your team" note={`Best returns for him${target === 'all' ? ' across the league' : ` from ${teamOf(Number(target)).name}`}, best for you first.`} onClear={() => setAway(null)} />
+              <Chosen p={awayP} sub="your team" note={targetP ? `Every deal for ${targetP.name} includes him.` : `Best returns for him${target === 'all' ? ' across the league' : ` from ${teamOf(Number(target)).name}`}, best for you first.`} onClear={() => setAway(null)} />
             ) : (
               <PlayerSearch
                 league={league}
@@ -82,7 +82,7 @@ export function Finder({ league, standings, myTeamId, onOpen }: {
                 exclude={[]}
                 align="right"
                 placeholder="e.g. Cade: see the best offers for him"
-                onPick={(p) => { setAway(p.id); setPlayer(null) }}
+                onPick={(p) => setAway(p.id)}
               />
             )}
           </div>
@@ -93,7 +93,8 @@ export function Finder({ league, standings, myTeamId, onOpen }: {
         <div className="grid place-items-center py-20"><Spinner label="Simulating trades" /></div>
       ) : shown.length === 0 ? (
         <Card className="p-12 text-center text-ink-400">
-          {player ? 'No package on your roster is worth enough for their manager to accept. Try "Bold".'
+          {player && awayP ? `No fair deal for ${targetP!.name} built around ${awayP.name}. Try "Bold".`
+            : player ? 'No package on your roster is worth enough for their manager to accept. Try "Bold".'
             : awayP ? `No fair return found for ${awayP.name}. Try "Bold" or another team.` : 'No trades found that help you at fair value. Try "Bold" or a specific team.'}
         </Card>
       ) : (

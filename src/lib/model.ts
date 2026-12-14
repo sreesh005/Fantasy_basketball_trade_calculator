@@ -747,23 +747,35 @@ export function evalMultiTrade(L: League, base: Standing[], myId: number, give: 
  * ranked by what it does to your win rate, with overpaying penalised. Your win rate may go down:
  * the point is to show the cheapest ways to get the player you want.
  */
-export function findTradesFor(L: League, base: Standing[], myId: number, targetId: string, opts: { theirMin: number }): FoundTrade[] {
+export function findTradesFor(L: League, base: Standing[], myId: number, targetId: string, opts: { theirMin: number; awayId?: string | null }): FoundTrade[] {
   const target = L.players[targetId]
   const me = base.find((s) => s.team.id === myId)
   const opp = base.find((s) => s.team.id === target?.owner)
   if (!target || !me || !opp || opp.team.id === myId) return []
   const byValue = (ids: string[]) => ids.map((id) => L.players[id]).filter((p) => p && p.tradeValue > 0).sort((a, b) => b.tradeValue - a.tradeValue)
-  const mine = byValue(me.team.playerIds).slice(0, 10).map((p) => p.id)
+  // Paired with "trade away": every package must include that player of yours.
+  const away = opts.awayId && me.team.playerIds.includes(opts.awayId) ? opts.awayId : null
+  const mine = byValue(me.team.playerIds).filter((p) => p.id !== away).slice(0, away ? 12 : 10).map((p) => p.id)
   const extras = byValue(opp.team.playerIds).filter((p) => p.id !== targetId).slice(0, 8).map((p) => p.id)
   const gives: string[][] = []
-  for (let i = 0; i < mine.length; i++) {
-    gives.push([mine[i]])
-    for (let j = i + 1; j < mine.length; j++) {
-      gives.push([mine[i], mine[j]])
-      for (let k = j + 1; k < mine.length; k++) gives.push([mine[i], mine[j], mine[k]])
+  if (away) {
+    gives.push([away])
+    for (let i = 0; i < mine.length; i++) {
+      gives.push([away, mine[i]])
+      for (let j = i + 1; j < mine.length; j++) gives.push([away, mine[i], mine[j]])
+    }
+  } else {
+    for (let i = 0; i < mine.length; i++) {
+      gives.push([mine[i]])
+      for (let j = i + 1; j < mine.length; j++) {
+        gives.push([mine[i], mine[j]])
+        for (let k = j + 1; k < mine.length; k++) gives.push([mine[i], mine[j], mine[k]])
+      }
     }
   }
   const gets = [[targetId], ...extras.map((e) => [targetId, e])]
+  // With a fixed player going out, he may be worth more than the target: allow two throw-ins back.
+  if (away) for (let i = 0; i < extras.length; i++) for (let j = i + 1; j < extras.length; j++) gets.push([targetId, extras[i], extras[j]])
   const projs = base.map((s) => s.proj)
   const results: FoundTrade[] = []
   for (const give of gives) {
@@ -796,9 +808,13 @@ export function findTradesFor(L: League, base: Standing[], myId: number, targetI
   const seen = new Set<string>()
   const lead = new Map<string, number>()
   return results.filter((r) => {
-    const k = r.give.join(',')
-    const top = [...r.give].sort((a, b) => L.players[b].tradeValue - L.players[a].tradeValue)[0]
-    if (seen.has(k) || (lead.get(top) ?? 0) >= 3) return false
+    const k = r.give.join(',') + '|' + r.get.join(',')
+    // With a fixed player going out, group deals by their core pieces (ignoring small throw-ins on either side).
+    const core = (ids: string[], tot: number) => ids.filter((id) => L.players[id].tradeValue >= 0.12 * tot).join(',')
+    const top = away
+      ? core(r.give, r.give.reduce((t, id) => t + L.players[id].tradeValue, 0)) + '|' + core(r.get, r.get.reduce((t, id) => t + L.players[id].tradeValue, 0))
+      : [...r.give].sort((a, b) => L.players[b].tradeValue - L.players[a].tradeValue)[0]
+    if (seen.has(k) || (lead.get(top) ?? 0) >= (away ? 1 : 3)) return false
     seen.add(k)
     lead.set(top, (lead.get(top) ?? 0) + 1)
     return true
