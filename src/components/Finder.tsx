@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { useWorker } from '../lib/compute'
-import { type FoundTrade, type League, type Standing } from '../lib/model'
+import { type FoundTrade, type League, type Player, type Standing } from '../lib/model'
 import { PlayerSearch } from './TradeCalc'
 import { Card, Delta, Headshot, InjuryTag, Label, Segmented, Spinner, TeamAvatar } from './ui'
 
@@ -17,24 +17,27 @@ export function Finder({ league, standings, myTeamId, onOpen }: {
   const [fair, setFair] = useState<keyof typeof FAIRNESS>('strict')
   const [target, setTarget] = useState<string>('all')
   const [player, setPlayer] = useState<string | null>(null) // a specific player to trade for
+  const [away, setAway] = useState<string | null>(null) // one of yours to trade away
   const lock = league.mode === 'points' && league.lock
   const [sort, setSort] = useState<'win' | 'ceiling'>('win')
 
   // Trade search runs in a background worker so taps stay responsive.
   const res = useWorker<FoundTrade[]>(
     league,
-    { kind: 'finder', myId: myTeamId, ...FAIRNESS[fair], targetId: target === 'all' ? undefined : Number(target), playerId: player },
-    [league, standings, myTeamId, fair, target, player],
+    { kind: 'finder', myId: myTeamId, ...FAIRNESS[fair], targetId: target === 'all' ? undefined : Number(target), playerId: player, awayId: player ? null : away },
+    [league, standings, myTeamId, fair, target, player, away],
   )
   const shown = !res ? null : sort === 'win' || !lock ? res : [...res].sort((a, b) => b.ceilDelta + 40 * b.hiddenEdge - (a.ceilDelta + 40 * a.hiddenEdge))
   const targetP = player ? league.players[player] : null
+  const awayP = away && !player ? league.players[away] : null
+  const myIds = standings.find((s) => s.team.id === myTeamId)?.team.playerIds ?? []
 
   const teamOf = (id: number) => standings.find((s) => s.team.id === id)!.team
   const others = standings.filter((s) => s.team.id !== myTeamId)
 
   return (
     <div className="space-y-5">
-      <Card className="flex flex-wrap items-end justify-between gap-4 p-4 sm:p-6">
+      <Card className="relative z-10 flex flex-wrap items-end justify-between gap-4 p-4 sm:p-6">
         <div>
           <h2 className="text-2xl font-bold tracking-tight text-white">Trade finder</h2>
           <p className="mt-1 max-w-xl text-sm text-ink-400">
@@ -52,32 +55,37 @@ export function Finder({ league, standings, myTeamId, onOpen }: {
           {lock && <Segmented value={sort} onChange={setSort} options={[{ value: 'win', label: 'Win rate' }, { value: 'ceiling', label: 'Ceiling' }]} />}
           <Segmented value={fair} onChange={setFair} options={[{ value: 'strict', label: 'Fair' }, { value: 'bold', label: 'Bold' }]} />
         </div>
-        <div className="w-full border-t border-white/[0.08] pt-4">
-          <Label className="mb-2">Target a player</Label>
-          {targetP ? (
-            <div className="flex flex-wrap items-center gap-3">
-              <div className="flex items-center gap-3 rounded-full bg-ink-800 py-1.5 pr-2 pl-1.5">
-                <Headshot p={targetP} size={34} />
-                <div>
-                  <div className="flex items-center gap-2 font-medium text-white">{targetP.name} <InjuryTag s={targetP.injury} /></div>
-                  <div className="text-[11px] text-ink-400">{targetP.nbaTeam} · {targetP.owner != null ? teamOf(targetP.owner).name : ''} · value {targetP.tradeValue.toLocaleString()}</div>
-                </div>
-                <button onClick={() => setPlayer(null)} title="Stop targeting" className="ml-2 grid h-6 w-6 place-items-center rounded-full bg-white/10 text-xs text-ink-100 hover:bg-bad/80">✕</button>
-              </div>
-              <span className="text-sm text-ink-400">Packages from your roster that land him, best for you first.</span>
-            </div>
-          ) : (
-            <div className="max-w-md">
+        <div className="grid w-full grid-cols-[minmax(0,1fr)] gap-4 border-t border-white/[0.08] pt-4 md:grid-cols-[repeat(2,minmax(0,1fr))]">
+          <div>
+            <Label className="mb-2">Target a player</Label>
+            {targetP ? (
+              <Chosen p={targetP} sub={targetP.owner != null ? teamOf(targetP.owner).name : ''} note="Packages from your roster that land him, best for you first." onClear={() => setPlayer(null)} />
+            ) : (
               <PlayerSearch
                 league={league}
                 candidates={others.flatMap((o) => o.team.playerIds)}
                 exclude={[]}
                 ownerName={(p) => (p.owner != null ? teamOf(p.owner).name : '')}
                 placeholder="e.g. Jokić: see what it would take to get him"
-                onPick={(p) => setPlayer(p.id)}
+                onPick={(p) => { setPlayer(p.id); setAway(null) }}
               />
-            </div>
-          )}
+            )}
+          </div>
+          <div>
+            <Label className="mb-2">Trade away one of yours</Label>
+            {awayP ? (
+              <Chosen p={awayP} sub="your team" note={`Best returns for him${target === 'all' ? ' across the league' : ` from ${teamOf(Number(target)).name}`}, best for you first.`} onClear={() => setAway(null)} />
+            ) : (
+              <PlayerSearch
+                league={league}
+                candidates={myIds}
+                exclude={[]}
+                align="right"
+                placeholder="e.g. Cade: see the best offers for him"
+                onPick={(p) => { setAway(p.id); setPlayer(null) }}
+              />
+            )}
+          </div>
         </div>
       </Card>
 
@@ -85,7 +93,8 @@ export function Finder({ league, standings, myTeamId, onOpen }: {
         <div className="grid place-items-center py-20"><Spinner label="Simulating trades" /></div>
       ) : shown.length === 0 ? (
         <Card className="p-12 text-center text-ink-400">
-          {player ? 'No package on your roster is worth enough for their manager to accept. Try "Bold".' : 'No trades found that help you at fair value. Try "Bold" or a specific team.'}
+          {player ? 'No package on your roster is worth enough for their manager to accept. Try "Bold".'
+            : awayP ? `No fair return found for ${awayP.name}. Try "Bold" or another team.` : 'No trades found that help you at fair value. Try "Bold" or a specific team.'}
         </Card>
       ) : (
         <div className="grid grid-cols-[minmax(0,1fr)] gap-4 xl:grid-cols-[repeat(2,minmax(0,1fr))]">
@@ -129,6 +138,22 @@ export function Finder({ league, standings, myTeamId, onOpen }: {
           })}
         </div>
       )}
+    </div>
+  )
+}
+
+function Chosen({ p, sub, note, onClear }: { p: Player; sub: string; note: string; onClear: () => void }) {
+  return (
+    <div className="space-y-2">
+      <div className="flex w-fit max-w-full items-center gap-3 rounded-full bg-ink-800 py-1.5 pr-2 pl-1.5">
+        <Headshot p={p} size={34} />
+        <div className="min-w-0">
+          <div className="flex items-center gap-2 truncate font-medium text-white">{p.name} <InjuryTag s={p.injury} /></div>
+          <div className="truncate text-[11px] text-ink-400">{p.nbaTeam} · {sub} · value {p.tradeValue.toLocaleString()}</div>
+        </div>
+        <button type="button" onClick={onClear} title="Clear" className="ml-2 grid h-6 w-6 shrink-0 place-items-center rounded-full bg-white/10 text-xs text-ink-100 hover:bg-bad/80">✕</button>
+      </div>
+      <p className="text-sm text-ink-400">{note}</p>
     </div>
   )
 }

@@ -805,6 +805,77 @@ export function findTradesFor(L: League, base: Standing[], myId: number, targetI
   }).slice(0, 24)
 }
 
+// ---------- shop a specific player of yours ----------
+/**
+ * Best returns for one of your players (`awayId`), optionally with one more of yours added.
+ * You get 1-3 players back from one team. Kept if both sides see it as fair: you by your
+ * (ceiling-aware) value, them by market value. Your win rate may drop (you are selling a player);
+ * deals are ranked by what they do to your team.
+ */
+export function findTradesAway(L: League, base: Standing[], myId: number, awayId: string, opts: { theirMin: number; myMin: number; targetId?: number }): FoundTrade[] {
+  const me = base.find((s) => s.team.id === myId)
+  const away = L.players[awayId]
+  if (!me || !away || !me.team.playerIds.includes(awayId)) return []
+  const byValue = (ids: string[]) => ids.map((id) => L.players[id]).filter((p) => p && p.tradeValue > 0).sort((a, b) => b.tradeValue - a.tradeValue).map((p) => p.id)
+  // Add-ons are sweeteners: never worth more than the player you are shopping.
+  const addOns = byValue(me.team.playerIds).filter((id) => id !== awayId && L.players[id].tradeValue < away.tradeValue).slice(0, 8)
+  const gives = [[awayId], ...addOns.map((a) => [awayId, a])]
+  const projs = base.map((s) => s.proj)
+  const results: FoundTrade[] = []
+  for (const opp of base) {
+    if (opp.team.id === myId || (opts.targetId != null && opp.team.id !== opts.targetId)) continue
+    const theirs = byValue(opp.team.playerIds).slice(0, 10)
+    const gets: string[][] = []
+    for (let i = 0; i < theirs.length; i++) {
+      gets.push([theirs[i]])
+      for (let j = i + 1; j < theirs.length; j++) {
+        gets.push([theirs[i], theirs[j]])
+        for (let k = j + 1; k < theirs.length; k++) gets.push([theirs[i], theirs[j], theirs[k]])
+      }
+    }
+    for (const give of gives) {
+      const gp = give.map((id) => L.players[id])
+      const gv = packageValue(gp), gvM = packageValue(gp, mktOf)
+      for (const get of gets) {
+        // Adding one of yours only makes sense when you get at least two back.
+        if (give.length > 1 && get.length < 2) continue
+        const rp = get.map((id) => L.players[id])
+        const rv = packageValue(rp), rvM = packageValue(rp, mktOf)
+        if (gvM < rvM * opts.theirMin || rv < gv * opts.myMin) continue
+        const myIds = me.team.playerIds.filter((id) => !give.includes(id)).concat(get)
+        const thIds = opp.team.playerIds.filter((id) => !get.includes(id)).concat(give)
+        const myA = projectTeam(L, myId, myIds)
+        const thA = projectTeam(L, opp.team.id, thIds)
+        const after = projs.map((p) => (p.teamId === myId ? myA : p.teamId === opp.team.id ? thA : p))
+        const edge = (rv - gv) / Math.max(rv, gv, 1)
+        const mEdge = (rvM - gvM) / Math.max(rvM, gvM, 1)
+        results.push({
+          theirId: opp.team.id, give, get,
+          myDelta: winPct(L, myA, after) - me.win, theirDelta: winPct(L, thA, after) - opp.win,
+          giveValue: gv, getValue: rv, giveMkt: gvM, getMkt: rvM,
+          hiddenEdge: edge - mEdge, ceilDelta: lineupCeiling(myA) - lineupCeiling(me.proj),
+        })
+      }
+    }
+  }
+  const lockOn = L.mode === 'points' && L.lock
+  const score = (r: FoundTrade) =>
+    r.myDelta + 0.03 * (r.getValue - r.giveValue) / Math.max(r.getValue, r.giveValue) +
+    (lockOn ? 0.0006 * r.ceilDelta : 0)
+  results.sort((a, b) => score(b) - score(a))
+  // Variety: each return package once, at most 4 deals per team (unless one team is picked).
+  const seen = new Set<string>()
+  const perTeam = new Map<number, number>()
+  return results.filter((r) => {
+    const k = r.get.join(',')
+    const t = perTeam.get(r.theirId) ?? 0
+    if (seen.has(k) || (opts.targetId == null && t >= 4)) return false
+    seen.add(k)
+    perTeam.set(r.theirId, t + 1)
+    return true
+  }).slice(0, 30)
+}
+
 // ---------- playoff odds (Monte Carlo) ----------
 export interface TeamOdds {
   teamId: number
