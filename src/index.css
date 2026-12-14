@@ -2,8 +2,8 @@
 
 /* Studio look: soft spot-lit graphite gradient backdrop, frosted floating glass, white pills, one hot accent. */
 @theme {
-  --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro Display", "Inter", "Segoe UI Variable", "Segoe UI", system-ui, sans-serif;
-  --font-mono: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Inter", system-ui, sans-serif;
+  --font-sans: "Manrope", "Segoe UI Variable", "Segoe UI", system-ui, -apple-system, sans-serif;
+  --font-mono: "Manrope", "Segoe UI Variable", "Segoe UI", system-ui, -apple-system, sans-serif;
   --color-ink-950: #16191e;
   /* Glass fills: translucent white over the gradient */
   --color-ink-900: rgb(255 255 255 / 0.07);

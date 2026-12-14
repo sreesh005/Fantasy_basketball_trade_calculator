@@ -75,7 +75,7 @@ export default function App() {
           <div className="hidden h-5 w-px bg-white/15 sm:block" />
           <div className="min-w-0 flex-1 sm:flex-none">
             <div className="truncate text-sm font-semibold text-white">{league.name}</div>
-            <div className="truncate text-[10.5px] text-ink-400">
+            <div className="truncate text-[11.5px] font-medium text-ink-300 tabular-nums">
               {league.teams.length} teams · {league.dynasty ? 'Dynasty' : 'Redraft'} · {league.season}-{String(Number(league.season) + 1).slice(2)} · {Math.round(league.weeksLeft)} wks left
             </div>
           </div>
